@@ -5,9 +5,12 @@ import com.vaathavale07.data.PlayerGameStats;
 import com.vaathavale07.data.ScheduleLoader;
 import com.vaathavale07.features.FeatureExtractor;
 import com.vaathavale07.features.PlayerFeatures;
+import com.vaathavale07.models.PredictionModel;
 import com.vaathavale07.models.MovingAverageModel;
 import com.vaathavale07.models.SeasonAverageModel;
 import com.vaathavale07.models.CombinedAverageModel;
+import com.vaathavale07.evaluation.EvaluationResult;
+import com.vaathavale07.evaluation.ModelEvaluator;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -25,10 +28,14 @@ public class App {
 
         FeatureExtractor extractor = new FeatureExtractor(games);
 
+        // Evaluate prediction models
+        evaluateModels(extractor, games);
+
+        // Select a player and prediction week
         String playerName = "Ja'Marr Chase";
         String team = "CIN";
         int season = 2025;
-        int week = 1;
+        int week = 9;
 
         // Check for a bye week
         boolean byeWeek = scheduleLoader.isByeWeek(team, season, week);
@@ -130,17 +137,15 @@ public class App {
                 features.previousSeasonGamesPlayed());
 
         if (features.previousSeasonGamesPlayed() > 0) {
-
             System.out.printf("Average PPR points: %.2f%n",
                     features.previousSeasonAvgPPR());
-
         } else {
             System.out.println("No previous-season games available.");
         }
 
-        // Defensive matchup statistics
         if (!byeWeek) {
 
+            // Defensive matchup statistics
             System.out.printf("%n--- Opponent Defense (Last 5 Games) ---%n");
 
             System.out.printf("Average WR PPR allowed:        %.2f%n",
@@ -151,12 +156,13 @@ public class App {
                     features.opponentAvgReceptionsAllowed());
             System.out.printf("Average WR touchdowns allowed: %.2f%n",
                     features.opponentAvgReceivingTouchdownsAllowed());
-            
-            // Prediction models
-            MovingAverageModel movingModel = new MovingAverageModel();
-            SeasonAverageModel seasonModel = new SeasonAverageModel();
-            CombinedAverageModel combinedModel = new CombinedAverageModel(0.6);
 
+            // Initialize prediction models
+            PredictionModel movingModel = new MovingAverageModel();
+            PredictionModel seasonModel = new SeasonAverageModel();
+            PredictionModel combinedModel = new CombinedAverageModel(0.6);
+
+            // Display fantasy predictions
             System.out.printf("%n--- Fantasy Predictions ---%n");
 
             System.out.printf("Moving average:   %.2f PPR points%n",
@@ -170,6 +176,45 @@ public class App {
 
         } else {
             System.out.println("\nBye week — No defensive matchup or prediction.");
+        }
+    }
+
+    // Evaluate prediction models against historical performances
+    private static void evaluateModels(
+            FeatureExtractor extractor,
+            ArrayList<PlayerGameStats> games) {
+
+        ModelEvaluator evaluator = new ModelEvaluator(extractor);
+
+        String[] names = {
+                "Moving Average",
+                "Season Average",
+                "Combined Average"
+        };
+
+        PredictionModel[] models = {
+                new MovingAverageModel(),
+                new SeasonAverageModel(),
+                new CombinedAverageModel(0.6)
+        };
+
+        System.out.println("\n--- Historical Model Evaluation (2021-2025) ---");
+
+        System.out.printf("%-20s %8s %8s %8s %8s%n",
+                "Model", "MAE", "RMSE", "Games", "Skipped");
+
+        for (int i = 0; i < models.length; i++) {
+
+            EvaluationResult result = evaluator.evaluate(
+                    models[i], games, 2021, 2025
+            );
+
+            System.out.printf("%-20s %8.3f %8.3f %8d %8d%n",
+                    names[i],
+                    result.mae(),
+                    result.rmse(),
+                    result.gamesEvaluated(),
+                    result.gamesSkipped());
         }
     }
 }
