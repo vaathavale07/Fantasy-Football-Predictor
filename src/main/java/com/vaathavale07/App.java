@@ -5,6 +5,9 @@ import com.vaathavale07.data.PlayerGameStats;
 import com.vaathavale07.data.ScheduleLoader;
 import com.vaathavale07.features.FeatureExtractor;
 import com.vaathavale07.features.PlayerFeatures;
+import com.vaathavale07.models.MovingAverageModel;
+import com.vaathavale07.models.SeasonAverageModel;
+import com.vaathavale07.models.CombinedAverageModel;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -148,6 +151,22 @@ public class App {
                     features.opponentAvgReceptionsAllowed());
             System.out.printf("Average WR touchdowns allowed: %.2f%n",
                     features.opponentAvgReceivingTouchdownsAllowed());
+            
+            // Prediction models
+            MovingAverageModel movingModel = new MovingAverageModel();
+            SeasonAverageModel seasonModel = new SeasonAverageModel();
+            CombinedAverageModel combinedModel = new CombinedAverageModel(0.6);
+
+            System.out.printf("%n--- Fantasy Predictions ---%n");
+
+            System.out.printf("Moving average:   %.2f PPR points%n",
+                    movingModel.predict(features));
+
+            System.out.printf("Season average:   %.2f PPR points%n",
+                    seasonModel.predict(features));
+
+            System.out.printf("Combined average: %.2f PPR points%n",
+                    combinedModel.predict(features));
 
         } else {
             System.out.println("\nBye week — No defensive matchup or prediction.");
