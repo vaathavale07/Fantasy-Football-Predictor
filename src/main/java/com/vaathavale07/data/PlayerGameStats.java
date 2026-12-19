@@ -1,0 +1,118 @@
+package com.vaathavale07.data;
+
+public class PlayerGameStats {
+
+    // Player identification
+    private final String playerId;
+    private final String playerName;
+    private final String position;
+
+    // Game information
+    private final int season;
+    private final int week;
+    private final String team;
+    private final String opponent;
+
+    // Receiving statistics
+    private final int targets;
+    private final int receptions;
+    private final int receivingYards;
+    private final int receivingTouchdowns;
+
+    // Advanced statistics
+    private final double targetShare;
+    private final int airYards;
+    private final int yardsAfterCatch;
+
+    // Fantasy scoring
+    private final double fantasyPointsPPR;
+
+    public PlayerGameStats(
+            String playerId, String playerName, String position,
+            int season, int week, String team, String opponent,
+            int targets, int receptions, int receivingYards,
+            int receivingTouchdowns, double targetShare,
+            int airYards, int yardsAfterCatch, double fantasyPointsPPR) {
+
+        this.playerId = playerId;
+        this.playerName = playerName;
+        this.position = position;
+
+        this.season = season;
+        this.week = week;
+        this.team = team;
+        this.opponent = opponent;
+
+        this.targets = targets;
+        this.receptions = receptions;
+        this.receivingYards = receivingYards;
+        this.receivingTouchdowns = receivingTouchdowns;
+
+        this.targetShare = targetShare;
+        this.airYards = airYards;
+        this.yardsAfterCatch = yardsAfterCatch;
+
+        this.fantasyPointsPPR = fantasyPointsPPR;
+    }
+
+    public String getPlayerId() {
+        return playerId;
+    }
+
+    public String getPlayerName() {
+        return playerName;
+    }
+
+    public String getPosition() {
+        return position;
+    }
+
+    public int getSeason() {
+        return season;
+    }
+
+    public int getWeek() {
+        return week;
+    }
+
+    public String getTeam() {
+        return team;
+    }
+
+    public String getOpponent() {
+        return opponent;
+    }
+
+    public int getTargets() {
+        return targets;
+    }
+
+    public int getReceptions() {
+        return receptions;
+    }
+
+    public int getReceivingYards() {
+        return receivingYards;
+    }
+
+    public int getReceivingTouchdowns() {
+        return receivingTouchdowns;
+    }
+
+    public double getTargetShare() {
+        return targetShare;
+    }
+
+    public int getAirYards() {
+        return airYards;
+    }
+
+    public int getYardsAfterCatch() {
+        return yardsAfterCatch;
+    }
+
+    public double getFantasyPointsPPR() {
+        return fantasyPointsPPR;
+    }
+
+}
