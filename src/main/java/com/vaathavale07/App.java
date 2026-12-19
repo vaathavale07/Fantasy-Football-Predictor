@@ -25,7 +25,7 @@ public class App {
         String playerName = "Ja'Marr Chase";
         String team = "CIN";
         int season = 2025;
-        int week = 10;
+        int week = 1;
 
         // Check for a bye week
         boolean byeWeek = scheduleLoader.isByeWeek(team, season, week);
@@ -94,6 +94,46 @@ public class App {
                 features.avgAirYardsLast5());
         System.out.printf("Average yards after catch:  %.2f%n",
                 features.avgYardsAfterCatchLast5());
+
+        // Current season statistics
+        System.out.printf("%n--- Season-to-Date Statistics ---%n");
+
+        System.out.printf("Games played: %d%n",
+                features.seasonGamesPlayed());
+
+        if (features.seasonGamesPlayed() > 0) {
+
+            System.out.printf("Average PPR points:      %.2f%n",
+                    features.seasonAvgPPR());
+            System.out.printf("Average targets:         %.2f%n",
+                    features.seasonAvgTargets());
+            System.out.printf("Average receptions:      %.2f%n",
+                    features.seasonAvgReceptions());
+            System.out.printf("Average receiving yards: %.2f%n",
+                    features.seasonAvgReceivingYards());
+            System.out.printf("Average touchdowns:      %.2f%n",
+                    features.seasonAvgReceivingTouchdowns());
+            System.out.printf("Average target share:    %.2f%%%n",
+                    features.seasonAvgTargetShare() * 100);
+
+        } else {
+            System.out.println("No current-season games played.");
+        }
+
+        // Previous season statistics
+        System.out.printf("%n--- Previous Season Statistics ---%n");
+
+        System.out.printf("Games played: %d%n",
+                features.previousSeasonGamesPlayed());
+
+        if (features.previousSeasonGamesPlayed() > 0) {
+
+            System.out.printf("Average PPR points: %.2f%n",
+                    features.previousSeasonAvgPPR());
+
+        } else {
+            System.out.println("No previous-season games available.");
+        }
 
         // Defensive matchup statistics
         if (!byeWeek) {

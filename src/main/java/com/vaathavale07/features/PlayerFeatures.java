@@ -22,6 +22,19 @@ public record PlayerFeatures(
         double avgAirYardsLast5,
         double avgYardsAfterCatchLast5,
 
+        // Current season statistics
+        int seasonGamesPlayed,
+        double seasonAvgPPR,
+        double seasonAvgTargets,
+        double seasonAvgReceptions,
+        double seasonAvgReceivingYards,
+        double seasonAvgReceivingTouchdowns,
+        double seasonAvgTargetShare,
+
+        // Previous season statistics
+        int previousSeasonGamesPlayed,
+        double previousSeasonAvgPPR,
+
         // Defensive matchup statistics
         double opponentAvgPPRAllowed,
         double opponentAvgReceivingYardsAllowed,

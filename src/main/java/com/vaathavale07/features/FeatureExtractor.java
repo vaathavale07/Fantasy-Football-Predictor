@@ -49,11 +49,22 @@ public class FeatureExtractor {
         }
 
         List<PlayerGameStats> previousGames = new ArrayList<>();
+        List<PlayerGameStats> currentSeasonGames = new ArrayList<>();
+        List<PlayerGameStats> previousSeasonGames = new ArrayList<>();
 
-        // Only include games before the prediction week
+        // Organize historical games before the prediction week
         for (PlayerGameStats game : history) {
-            if (isBefore(game, season, week)) {
-                previousGames.add(game);
+
+            if (!isBefore(game, season, week)) {
+                continue;
+            }
+
+            previousGames.add(game);
+
+            if (game.getSeason() == season) {
+                currentSeasonGames.add(game);
+            } else if (game.getSeason() == season - 1) {
+                previousSeasonGames.add(game);
             }
         }
 
@@ -63,12 +74,12 @@ public class FeatureExtractor {
                 week,
                 opponent,
 
-                // Fantasy production
+                // Recent fantasy production
                 average(previousGames, 3, PlayerGameStats::getFantasyPointsPPR),
                 average(previousGames, 5, PlayerGameStats::getFantasyPointsPPR),
                 average(previousGames, 10, PlayerGameStats::getFantasyPointsPPR),
 
-                // Receiving statistics
+                // Recent receiving statistics
                 average(previousGames, 5, PlayerGameStats::getTargets),
                 average(previousGames, 5, PlayerGameStats::getReceptions),
                 average(previousGames, 5, PlayerGameStats::getReceivingYards),
@@ -78,6 +89,26 @@ public class FeatureExtractor {
                 average(previousGames, 5, PlayerGameStats::getTargetShare),
                 average(previousGames, 5, PlayerGameStats::getAirYards),
                 average(previousGames, 5, PlayerGameStats::getYardsAfterCatch),
+
+                // Current season statistics
+                currentSeasonGames.size(),
+                average(currentSeasonGames, currentSeasonGames.size(),
+                        PlayerGameStats::getFantasyPointsPPR),
+                average(currentSeasonGames, currentSeasonGames.size(),
+                        PlayerGameStats::getTargets),
+                average(currentSeasonGames, currentSeasonGames.size(),
+                        PlayerGameStats::getReceptions),
+                average(currentSeasonGames, currentSeasonGames.size(),
+                        PlayerGameStats::getReceivingYards),
+                average(currentSeasonGames, currentSeasonGames.size(),
+                        PlayerGameStats::getReceivingTouchdowns),
+                average(currentSeasonGames, currentSeasonGames.size(),
+                        PlayerGameStats::getTargetShare),
+
+                // Previous season statistics
+                previousSeasonGames.size(),
+                average(previousSeasonGames, previousSeasonGames.size(),
+                        PlayerGameStats::getFantasyPointsPPR),
 
                 // Defensive matchup statistics
                 defenseAverage(opponent, season, week, 5,
@@ -109,6 +140,7 @@ public class FeatureExtractor {
         int count = 0;
 
         for (int i = start; i < games.size(); i++) {
+
             double value = statistic.applyAsDouble(games.get(i));
 
             if (!Double.isNaN(value)) {
