@@ -20,6 +20,11 @@ public record PlayerFeatures(
         // Advanced statistics
         double avgTargetShareLast5,
         double avgAirYardsLast5,
-        double avgYardsAfterCatchLast5
+        double avgYardsAfterCatchLast5,
 
+        // Defensive matchup statistics
+        double opponentAvgPPRAllowed,
+        double opponentAvgReceivingYardsAllowed,
+        double opponentAvgReceptionsAllowed,
+        double opponentAvgReceivingTouchdownsAllowed
 ) {}

@@ -6,23 +6,31 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.function.ToDoubleFunction;
 
 public class FeatureExtractor {
 
     private final HashMap<String, List<PlayerGameStats>> playerHistories;
+    private final HashMap<String, List<PlayerGameStats>> defenseHistories;
 
     public FeatureExtractor(List<PlayerGameStats> games) {
         playerHistories = new HashMap<>();
+        defenseHistories = new HashMap<>();
 
-        // Group games by player ID
+        // Group games by player and opposing defense
         for (PlayerGameStats game : games) {
+
             playerHistories.computeIfAbsent(
                     game.getPlayerId(), id -> new ArrayList<>()
             ).add(game);
+
+            defenseHistories.computeIfAbsent(
+                    game.getOpponent(), team -> new ArrayList<>()
+            ).add(game);
         }
 
-        // Sort each player's games chronologically
+        // Sort player histories chronologically
         for (List<PlayerGameStats> history : playerHistories.values()) {
             history.sort(
                     Comparator.comparingInt(PlayerGameStats::getSeason)
@@ -42,10 +50,9 @@ public class FeatureExtractor {
 
         List<PlayerGameStats> previousGames = new ArrayList<>();
 
-        // Only use games before the prediction date
+        // Only include games before the prediction week
         for (PlayerGameStats game : history) {
-            if (game.getSeason() < season
-                    || (game.getSeason() == season && game.getWeek() < week)) {
+            if (isBefore(game, season, week)) {
                 previousGames.add(game);
             }
         }
@@ -56,22 +63,41 @@ public class FeatureExtractor {
                 week,
                 opponent,
 
+                // Fantasy production
                 average(previousGames, 3, PlayerGameStats::getFantasyPointsPPR),
                 average(previousGames, 5, PlayerGameStats::getFantasyPointsPPR),
                 average(previousGames, 10, PlayerGameStats::getFantasyPointsPPR),
 
+                // Receiving statistics
                 average(previousGames, 5, PlayerGameStats::getTargets),
                 average(previousGames, 5, PlayerGameStats::getReceptions),
                 average(previousGames, 5, PlayerGameStats::getReceivingYards),
                 average(previousGames, 5, PlayerGameStats::getReceivingTouchdowns),
 
+                // Advanced statistics
                 average(previousGames, 5, PlayerGameStats::getTargetShare),
                 average(previousGames, 5, PlayerGameStats::getAirYards),
-                average(previousGames, 5, PlayerGameStats::getYardsAfterCatch)
+                average(previousGames, 5, PlayerGameStats::getYardsAfterCatch),
+
+                // Defensive matchup statistics
+                defenseAverage(opponent, season, week, 5,
+                        PlayerGameStats::getFantasyPointsPPR),
+                defenseAverage(opponent, season, week, 5,
+                        PlayerGameStats::getReceivingYards),
+                defenseAverage(opponent, season, week, 5,
+                        PlayerGameStats::getReceptions),
+                defenseAverage(opponent, season, week, 5,
+                        PlayerGameStats::getReceivingTouchdowns)
         );
     }
 
-    // Calculate an average over the last n games
+    // Check whether a game occurred before the prediction week
+    private boolean isBefore(PlayerGameStats game, int season, int week) {
+        return game.getSeason() < season
+                || (game.getSeason() == season && game.getWeek() < week);
+    }
+
+    // Calculate a player's average statistic over their last n games
     private double average(
             List<PlayerGameStats> games,
             int n,
@@ -89,6 +115,55 @@ public class FeatureExtractor {
                 sum += value;
                 count++;
             }
+        }
+
+        return count == 0 ? Double.NaN : sum / count;
+    }
+
+    // Calculate a defense's average statistic allowed over its last n games
+    private double defenseAverage(
+            String opponent,
+            int season,
+            int week,
+            int n,
+            ToDoubleFunction<PlayerGameStats> statistic) {
+
+        List<PlayerGameStats> history = defenseHistories.get(opponent);
+
+        if (history == null) {
+            return Double.NaN;
+        }
+
+        TreeMap<Integer, Double> gameTotals = new TreeMap<>();
+
+        for (PlayerGameStats game : history) {
+
+            if (!isBefore(game, season, week)) {
+                continue;
+            }
+
+            int gameKey = game.getSeason() * 100 + game.getWeek();
+
+            // Combine statistics from all WRs in the same game
+            gameTotals.merge(
+                    gameKey,
+                    statistic.applyAsDouble(game),
+                    Double::sum
+            );
+        }
+
+        double sum = 0;
+        int count = 0;
+
+        // Iterate from the most recent game to the oldest
+        for (double total : gameTotals.descendingMap().values()) {
+
+            if (count == n) {
+                break;
+            }
+
+            sum += total;
+            count++;
         }
 
         return count == 0 ? Double.NaN : sum / count;
