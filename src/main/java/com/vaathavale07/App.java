@@ -11,6 +11,7 @@ import com.vaathavale07.models.SeasonAverageModel;
 import com.vaathavale07.models.CombinedAverageModel;
 import com.vaathavale07.evaluation.EvaluationResult;
 import com.vaathavale07.evaluation.ModelEvaluator;
+import com.vaathavale07.evaluation.WeightOptimizer;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -30,6 +31,10 @@ public class App {
 
         // Evaluate prediction models
         evaluateModels(extractor, games);
+        ModelEvaluator evaluator = new ModelEvaluator(extractor);
+        WeightOptimizer optimizer = new WeightOptimizer(evaluator);
+        
+        double optimalWeight = optimizer.optimize(games, 2021, 2025);
 
         // Select a player and prediction week
         String playerName = "Ja'Marr Chase";
@@ -160,7 +165,7 @@ public class App {
             // Initialize prediction models
             PredictionModel movingModel = new MovingAverageModel();
             PredictionModel seasonModel = new SeasonAverageModel();
-            PredictionModel combinedModel = new CombinedAverageModel(0.6);
+            PredictionModel combinedModel = new CombinedAverageModel(optimalWeight);
 
             // Display fantasy predictions
             System.out.printf("%n--- Fantasy Predictions ---%n");
