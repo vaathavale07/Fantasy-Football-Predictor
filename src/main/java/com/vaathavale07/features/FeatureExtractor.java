@@ -1,5 +1,6 @@
 package com.vaathavale07.features;
 
+import com.vaathavale07.data.OffensiveSnapHistory;
 import com.vaathavale07.data.PlayerGameStats;
 
 import java.util.ArrayList;
@@ -14,7 +15,14 @@ public class FeatureExtractor {
     private final HashMap<String, List<PlayerGameStats>> playerHistories;
     private final HashMap<String, List<PlayerGameStats>> defenseHistories;
 
+    private final OffensiveSnapHistory snapHistory;
+
     public FeatureExtractor(List<PlayerGameStats> games) {
+        this(games, OffensiveSnapHistory.empty());
+    }
+
+    public FeatureExtractor(List<PlayerGameStats> games, OffensiveSnapHistory snapHistory) {
+        this.snapHistory = snapHistory;
         playerHistories = new HashMap<>();
         defenseHistories = new HashMap<>();
 
@@ -78,6 +86,7 @@ public class FeatureExtractor {
                 average(previousGames, 3, PlayerGameStats::getFantasyPointsPPR),
                 average(previousGames, 5, PlayerGameStats::getFantasyPointsPPR),
                 average(previousGames, 10, PlayerGameStats::getFantasyPointsPPR),
+                snapHistory.averageLastFive(playerId, season, week),
 
                 // Recent receiving statistics
                 average(previousGames, 5, PlayerGameStats::getTargets),

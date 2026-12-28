@@ -10,6 +10,7 @@ public record PlayerFeatures(
         double avgPPRLast3,
         double avgPPRLast5,
         double avgPPRLast10,
+        double avgOffensiveSnapShareLast5,
 
         // Recent receiving statistics
         double avgTargetsLast5,

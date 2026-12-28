@@ -17,6 +17,11 @@ public class WeightOptimizer {
             List<PlayerGameStats> games,
             int startSeason,
             int endSeason) {
+        return optimize(games, startSeason, endSeason, true);
+    }
+
+    public double optimize(
+            List<PlayerGameStats> games, int startSeason, int endSeason, boolean verbose) {
 
         int bestPercent = -1;
         double bestMae = Double.POSITIVE_INFINITY;
@@ -25,10 +30,12 @@ public class WeightOptimizer {
         int lower = 0;
         int upper = 100;
 
-        System.out.printf("%n--- Combined Model Weight Tuning (%d-%d) ---%n",
-                startSeason, endSeason);
-        System.out.printf("%-15s %-15s %8s %8s%n",
-                "Moving Weight", "Season Weight", "MAE", "RMSE");
+        if (verbose) {
+            System.out.printf("%n--- Combined Model Weight Tuning (%d-%d) ---%n",
+                    startSeason, endSeason);
+            System.out.printf("%-15s %-15s %8s %8s%n",
+                    "Moving Weight", "Season Weight", "MAE", "RMSE");
+        }
 
         for (int step : new int[] {5, 1}) {
             for (int percent = lower; percent <= upper; percent += step) {
@@ -41,8 +48,10 @@ public class WeightOptimizer {
                         model, games, startSeason, endSeason
                 );
 
-                System.out.printf("%14d%% %14d%% %8.3f %8.3f%n",
-                        percent, 100 - percent, result.mae(), result.rmse());
+                if (verbose) {
+                    System.out.printf("%14d%% %14d%% %8.3f %8.3f%n",
+                            percent, 100 - percent, result.mae(), result.rmse());
+                }
 
                 if (result.mae() < bestMae) {
                     bestPercent = percent;
@@ -59,9 +68,11 @@ public class WeightOptimizer {
             upper = Math.min(100, bestPercent + 4);
         }
 
-        System.out.printf("%nBest weight: %d%% moving / %d%% season%n",
-                bestPercent, 100 - bestPercent);
-        System.out.printf("Tuning MAE: %.3f | Tuning RMSE: %.3f%n", bestMae, bestRmse);
+        if (verbose) {
+            System.out.printf("%nBest weight: %d%% moving / %d%% season%n",
+                    bestPercent, 100 - bestPercent);
+            System.out.printf("Tuning MAE: %.3f | Tuning RMSE: %.3f%n", bestMae, bestRmse);
+        }
 
         return bestPercent / 100.0;
     }

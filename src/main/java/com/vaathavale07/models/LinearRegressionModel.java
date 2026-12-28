@@ -1,0 +1,161 @@
+package com.vaathavale07.models;
+
+import com.vaathavale07.data.PlayerGameStats;
+import com.vaathavale07.features.FeatureExtractor;
+import com.vaathavale07.features.PlayerFeatures;
+
+import java.util.Arrays;
+import java.util.List;
+
+public class LinearRegressionModel implements PredictionModel {
+
+    private static final SeasonAverageModel SEASON_AVERAGE = new SeasonAverageModel();
+    private static final int STANDARD_INPUT_COUNT = 6; // Includes the intercept.
+
+    private final double[] coefficients;
+    private final PredictionModel fallback;
+    private final boolean includeSnapShare;
+
+    private LinearRegressionModel(
+            double[] coefficients, PredictionModel fallback, boolean includeSnapShare) {
+        this.coefficients = coefficients;
+        this.fallback = fallback;
+        this.includeSnapShare = includeSnapShare;
+    }
+
+    public static LinearRegressionModel fit(
+            List<PlayerGameStats> games,
+            FeatureExtractor extractor,
+            int startSeason,
+            int endSeason,
+            PredictionModel fallback) {
+
+        return fit(games, extractor, startSeason, endSeason, fallback, false);
+    }
+
+    public static LinearRegressionModel fitWithSnapShare(
+            List<PlayerGameStats> games,
+            FeatureExtractor extractor,
+            int startSeason,
+            int endSeason,
+            LinearRegressionModel fallback) {
+        return fit(games, extractor, startSeason, endSeason, fallback, true);
+    }
+
+    private static LinearRegressionModel fit(
+            List<PlayerGameStats> games,
+            FeatureExtractor extractor,
+            int startSeason,
+            int endSeason,
+            PredictionModel fallback,
+            boolean includeSnapShare) {
+
+        int inputCount = STANDARD_INPUT_COUNT + (includeSnapShare ? 1 : 0);
+        double[][] upper = new double[inputCount][inputCount];
+        double[] transformedTargets = new double[inputCount];
+        int trainingRows = 0;
+
+        for (PlayerGameStats game : games) {
+            if (game.getSeason() < startSeason || game.getSeason() > endSeason
+                    || !Double.isFinite(game.getFantasyPointsPPR())) {
+                continue;
+            }
+
+            PlayerFeatures features = extractor.extractFeatures(
+                    game.getPlayerId(), game.getSeason(), game.getWeek(), game.getOpponent()
+            );
+            double[] inputs = inputsFor(features, includeSnapShare);
+            if (allFinite(inputs)) {
+                addTrainingRow(upper, transformedTargets, inputs, game.getFantasyPointsPPR());
+                trainingRows++;
+            }
+        }
+
+        if (trainingRows < inputCount) {
+            throw new IllegalArgumentException("Too few game records to fit linear regression.");
+        }
+
+        double[] coefficients = new double[inputCount];
+        for (int row = inputCount - 1; row >= 0; row--) {
+            if (Math.abs(upper[row][row]) < 1e-10) {
+                throw new IllegalArgumentException("Regression training features are linearly dependent.");
+            }
+
+            double value = transformedTargets[row];
+            for (int column = row + 1; column < upper.length; column++) {
+                value -= upper[row][column] * coefficients[column];
+            }
+            coefficients[row] = value / upper[row][row];
+        }
+
+        return new LinearRegressionModel(coefficients, fallback, includeSnapShare);
+    }
+
+    @Override
+    public double predict(PlayerFeatures features) {
+        double[] inputs = inputsFor(features, includeSnapShare);
+        if (!allFinite(inputs)) {
+            return fallback.predict(features);
+        }
+
+        double prediction = 0;
+        for (int i = 0; i < coefficients.length; i++) {
+            prediction += coefficients[i] * inputs[i];
+        }
+        return prediction;
+    }
+
+    private static double[] inputsFor(PlayerFeatures features, boolean includeSnapShare) {
+        double[] standard = {
+                1.0,
+                features.avgPPRLast5(),
+                features.avgPPRLast10(),
+                SEASON_AVERAGE.predict(features),
+                features.avgTargetsLast5(),
+                features.opponentAvgPPRAllowed()
+        };
+        if (!includeSnapShare) {
+            return standard;
+        }
+
+        double[] extended = Arrays.copyOf(standard, standard.length + 1);
+        extended[standard.length] = features.avgOffensiveSnapShareLast5();
+        return extended;
+    }
+
+    private static boolean allFinite(double[] values) {
+        for (double value : values) {
+            if (!Double.isFinite(value)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Maintain the triangular factor of the design matrix with Givens rotations.
+    // Apply the same rotations to the targets so back substitution gives the fit.
+    private static void addTrainingRow(
+            double[][] upper, double[] transformedTargets, double[] inputs, double target) {
+        for (int row = 0; row < upper.length; row++) {
+            double diagonal = upper[row][row];
+            double magnitude = Math.hypot(diagonal, inputs[row]);
+            if (magnitude == 0) {
+                continue;
+            }
+
+            double cosine = diagonal / magnitude;
+            double sine = inputs[row] / magnitude;
+            upper[row][row] = magnitude;
+
+            for (int column = row + 1; column < upper.length; column++) {
+                double entry = upper[row][column];
+                upper[row][column] = cosine * entry + sine * inputs[column];
+                inputs[column] = -sine * entry + cosine * inputs[column];
+            }
+
+            double previousTarget = transformedTargets[row];
+            transformedTargets[row] = cosine * previousTarget + sine * target;
+            target = -sine * previousTarget + cosine * target;
+        }
+    }
+}

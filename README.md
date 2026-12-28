@@ -1,13 +1,77 @@
-# Fantasy-Football-Predictor
-Machine learning-based fantasy football projections and lineup optimization in Java
+# Fantasy Football Predictor
 
-## Requirements
+Compare NFL wide receivers for a fantasy lineup spot using projected weekly PPR points. The app estimates each player's score from games played before the selected week, checks the schedule for the matchup, and recommends the player with the highest projection.
 
-- Java 25 (LTS)
-- Maven 3.9 or later
+## Start/sit demo
 
-Build and run the test suite with:
+For Week 17 of the 2026 season, the model projected Ja'Marr Chase for **18.03 PPR** against Baltimore and Justin Jefferson for **16.43 PPR** against the Jets. It recommended Chase by **1.60 points**. These are model projections from the checked data snapshot.
 
-```sh
-mvn clean test
+Open the desktop player picker.
+
+```bash
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App -Dexec.args=ui
 ```
+
+Compare two or more receivers in the terminal.
+
+```bash
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dexec.args="compare 17 \"Ja'Marr Chase\" \"Justin Jefferson\""
+```
+
+The player list comes from recorded games before the selected week. If a receiver has changed teams since their latest recorded game, the terminal accepts a team override such as `"Ja'Marr Chase@CIN"`. Check current roster and injury news before setting a lineup.
+
+## Setup
+
+Requires Java 25 and Maven 3.9 or later. Put the data in `data/raw/` before running the app. These CSVs are ignored by Git.
+
+- **Required** — `player_stats_2020.csv` through `player_stats_2026.csv` and `schedules.csv`.
+- **Optional** — `players.csv` and `snap_counts_2020.csv` through `snap_counts_2026.csv`. Add the complete set to enable the snap-share regression.
+
+Download the required CSVs from [nflverse](https://github.com/nflverse/nflverse-data/releases).
+
+```bash
+mkdir -p data/raw
+for year in {2020..2026}; do
+  curl -fL "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_${year}.csv" \
+    -o "data/raw/player_stats_${year}.csv" || break
+done
+curl -fL https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv \
+  -o data/raw/schedules.csv
+```
+
+Download the player ID crosswalk and snap counts to enable the optional model.
+
+```bash
+curl -fL https://github.com/nflverse/nflverse-data/releases/download/players/players.csv \
+  -o data/raw/players.csv
+for year in {2020..2026}; do
+  curl -fL "https://github.com/nflverse/nflverse-data/releases/download/snap_counts/snap_counts_${year}.csv" \
+    -o "data/raw/snap_counts_${year}.csv" || break
+done
+```
+
+## Model evaluation
+
+The project tunes its weighted-average baseline and fits the regressions on 2021–2025. The backtest reports overall MAE, RMSE, and MAE by projected scoring tier on available 2026 games. On 2,148 games in the checked snapshot, the weighted-average baseline averaged **4.470** points of absolute error, linear regression **4.411**, and regression with snap share **4.386**.
+
+```bash
+mvn clean test
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App -Dexec.args=backtest
+```
+
+## English research paper
+
+[Fantasy Football’s Impact on Maintaining Relationships with Hometown Friends for First-Year College Students](docs/fantasy-football-contribution-essay.pdf) is my contribution essay for CMU’s 76-101 Interpretation & Argument course.
+
+I surveyed 33 first-year Carnegie Mellon students who played fantasy football. Students described their leagues as giving them a regular reason to check in with friends from home. They reported a smaller decline in closeness with friends in their leagues, though current closeness did not differ significantly between friends inside and outside their leagues. The paper explores how a weekly shared activity can help people stay in touch after moving away, and why staying in touch and feeling close can come apart.
+
+## Project background
+
+I explored how fantasy football helps first-year college students stay in touch with hometown friends in CMU's 76-101 Interpretation and Argument course. This project uses historical NFL data to help fantasy managers decide who to start.
+
+## Roadmap
+
+- [x] Add the final English research paper to the project background.
+- [ ] Move selected ML experiments and visualization code to Python. Use NumPy and scikit-learn to check that the Python implementation matches the Java backtest on the same data splits and metrics.
+- [ ] Expand the projection and comparison tools to additional fantasy positions.
