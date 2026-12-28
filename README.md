@@ -2,7 +2,7 @@
 
 Compare NFL wide receivers for a fantasy lineup spot using projected weekly PPR points. The app estimates each player's score from games played before the selected week, checks the schedule for the matchup, and recommends the player with the highest projection.
 
-## Start/sit demo
+## Start/Sit Demo
 
 For Week 17 of the 2026 season, the model projected Ja'Marr Chase for **18.03 PPR** against Baltimore and Justin Jefferson for **16.43 PPR** against the Jets. It recommended Chase by **1.60 points**. These are model projections from the checked data snapshot.
 
@@ -51,7 +51,7 @@ for year in {2020..2026}; do
 done
 ```
 
-## Model evaluation
+## Model Evaluation
 
 The project tunes its weighted-average baseline and fits the regressions on 2021–2025. The backtest reports overall MAE, RMSE, and MAE by projected scoring tier on available 2026 games. On 2,148 games in the checked snapshot, the weighted-average baseline averaged **4.470** points of absolute error, linear regression **4.411**, and regression with snap share **4.386**.
 
@@ -60,15 +60,13 @@ mvn clean test
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App -Dexec.args=backtest
 ```
 
-## English research paper
+## Motivation and Research Background
 
-[Fantasy Football’s Impact on Maintaining Relationships with Hometown Friends for First-Year College Students](docs/fantasy-football-contribution-essay.pdf) is my contribution essay for CMU’s 76-101 Interpretation & Argument course.
+Fantasy football is more than a competitive game; it provides a shared activity that helps people maintain friendships and stay connected, even when they are geographically separated.
 
-I surveyed 33 first-year Carnegie Mellon students who played fantasy football. Students described their leagues as giving them a regular reason to check in with friends from home. They reported a smaller decline in closeness with friends in their leagues, though current closeness did not differ significantly between friends inside and outside their leagues. The paper explores how a weekly shared activity can help people stay in touch after moving away, and why staying in touch and feeling close can come apart.
+As part of Carnegie Mellon's 76-101 Interpretation & Argument course, I conducted research on this topic in my paper, [Fantasy Football’s Impact on Maintaining Relationships with Hometown Friends for First-Year College Students](docs/fantasy-football-contribution-essay.pdf). I surveyed 33 first-year CMU students who played fantasy football and found that their leagues provided a regular reason to communicate with friends from home. Participants also reported a smaller decline in closeness with friends in their leagues, although current levels of closeness did not differ significantly.
 
-## Project background
-
-I explored how fantasy football helps first-year college students stay in touch with hometown friends in CMU's 76-101 Interpretation and Argument course. This project uses historical NFL data to help fantasy managers decide who to start.
+This research reinforced my interest in fantasy football and its social significance. Through this project, I aim to combine my interests in sports, computer science, and machine learning to make fantasy football more accessible and engaging by helping players make informed, data-driven decisions.
 
 ## Roadmap
 
