@@ -5,9 +5,17 @@ import com.vaathavale07.features.FeatureExtractor;
 import com.vaathavale07.features.PlayerFeatures;
 import com.vaathavale07.models.PredictionModel;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class ModelEvaluator {
+
+    private static final List<ScoringTier> SCORING_TIERS = List.of(
+            new ScoringTier("<5", 5),
+            new ScoringTier("5 to <10", 10),
+            new ScoringTier("10 to <15", 15),
+            new ScoringTier("15+", Double.POSITIVE_INFINITY)
+    );
 
     private final FeatureExtractor extractor;
 
@@ -20,18 +28,26 @@ public class ModelEvaluator {
             List<PlayerGameStats> games,
             int startSeason,
             int endSeason) {
+        return evaluate(model, games, startSeason, endSeason, model);
+    }
+
+    public EvaluationResult evaluate(
+            PredictionModel model,
+            List<PlayerGameStats> games,
+            int startSeason,
+            int endSeason,
+            PredictionModel tierReference) {
 
         double absoluteErrorSum = 0;
         double squaredErrorSum = 0;
+        double[] tierErrorSums = new double[SCORING_TIERS.size()];
+        int[] tierCounts = new int[SCORING_TIERS.size()];
 
         int count = 0;
         int skipped = 0;
 
         for (PlayerGameStats game : games) {
-
-            // Only evaluate games within the specified seasons
-            if (game.getSeason() < startSeason
-                    || game.getSeason() > endSeason) {
+            if (game.getSeason() < startSeason || game.getSeason() > endSeason) {
                 continue;
             }
 
@@ -45,28 +61,51 @@ public class ModelEvaluator {
             double prediction = model.predict(features);
             double actual = game.getFantasyPointsPPR();
 
-            // Skip games with insufficient data
             if (!Double.isFinite(prediction) || !Double.isFinite(actual)) {
                 skipped++;
                 continue;
             }
 
             double error = prediction - actual;
-
-            absoluteErrorSum += Math.abs(error);
+            double absoluteError = Math.abs(error);
+            absoluteErrorSum += absoluteError;
             squaredErrorSum += error * error;
-
             count++;
+
+            double tierProjection = tierReference == model
+                    ? prediction
+                    : tierReference.predict(features);
+
+            if (Double.isFinite(tierProjection)) {
+                int tierIndex = scoringTierIndex(tierProjection);
+                tierErrorSums[tierIndex] += absoluteError;
+                tierCounts[tierIndex]++;
+            }
         }
 
-        double mae = count == 0
-                ? Double.NaN
-                : absoluteErrorSum / count;
+        double mae = count == 0 ? Double.NaN : absoluteErrorSum / count;
+        double rmse = count == 0 ? Double.NaN : Math.sqrt(squaredErrorSum / count);
 
-        double rmse = count == 0
-                ? Double.NaN
-                : Math.sqrt(squaredErrorSum / count);
+        List<EvaluationResult.TierResult> tiers = new ArrayList<>();
+        for (int i = 0; i < SCORING_TIERS.size(); i++) {
+            int tierCount = tierCounts[i];
+            double tierMae = tierCount == 0 ? Double.NaN : tierErrorSums[i] / tierCount;
+            tiers.add(new EvaluationResult.TierResult(
+                    SCORING_TIERS.get(i).label(), tierMae, tierCount
+            ));
+        }
 
-        return new EvaluationResult(mae, rmse, count, skipped);
+        return new EvaluationResult(mae, rmse, count, skipped, tiers);
     }
+
+    private static int scoringTierIndex(double projection) {
+        for (int i = 0; i < SCORING_TIERS.size() - 1; i++) {
+            if (projection < SCORING_TIERS.get(i).upperBound()) {
+                return i;
+            }
+        }
+        return SCORING_TIERS.size() - 1;
+    }
+
+    private record ScoringTier(String label, double upperBound) {}
 }

@@ -18,52 +18,51 @@ public class WeightOptimizer {
             int startSeason,
             int endSeason) {
 
-        double bestWeight = Double.NaN;
-        double bestMAE = Double.POSITIVE_INFINITY;
-        double bestRMSE = Double.POSITIVE_INFINITY;
+        int bestPercent = -1;
+        double bestMae = Double.POSITIVE_INFINITY;
+        double bestRmse = Double.NaN;
 
-        System.out.println("\n--- Combined Model Weight Optimization ---");
+        int lower = 0;
+        int upper = 100;
 
+        System.out.printf("%n--- Combined Model Weight Tuning (%d-%d) ---%n",
+                startSeason, endSeason);
         System.out.printf("%-15s %-15s %8s %8s%n",
                 "Moving Weight", "Season Weight", "MAE", "RMSE");
 
-        // Test all 21 weight combinations
-        for (int i = 0; i <= 20; i++) {
+        for (int step : new int[] {5, 1}) {
+            for (int percent = lower; percent <= upper; percent += step) {
+                if (step == 1 && percent % 5 == 0) {
+                    continue; // Already evaluated in the coarse search.
+                }
 
-            double movingWeight = i / 20.0;
-            double seasonWeight = 1 - movingWeight;
+                CombinedAverageModel model = new CombinedAverageModel(percent / 100.0);
+                EvaluationResult result = evaluator.evaluate(
+                        model, games, startSeason, endSeason
+                );
 
-            CombinedAverageModel model =
-                    new CombinedAverageModel(movingWeight);
+                System.out.printf("%14d%% %14d%% %8.3f %8.3f%n",
+                        percent, 100 - percent, result.mae(), result.rmse());
 
-            EvaluationResult result = evaluator.evaluate(
-                    model, games, startSeason, endSeason
-            );
-
-            System.out.printf("%-14.0f%% %-14.0f%% %8.3f %8.3f%n",
-                    movingWeight * 100,
-                    seasonWeight * 100,
-                    result.mae(),
-                    result.rmse());
-
-            // Identify the combination with the lowest MAE
-            if (result.mae() < bestMAE) {
-                bestWeight = movingWeight;
-                bestMAE = result.mae();
-                bestRMSE = result.rmse();
+                if (result.mae() < bestMae) {
+                    bestPercent = percent;
+                    bestMae = result.mae();
+                    bestRmse = result.rmse();
+                }
             }
+
+            if (bestPercent < 0) {
+                throw new IllegalStateException("No valid evaluation results.");
+            }
+
+            lower = Math.max(0, bestPercent - 4);
+            upper = Math.min(100, bestPercent + 4);
         }
 
-        if (Double.isNaN(bestWeight)) {
-            throw new IllegalStateException("No valid evaluation results.");
-        }
+        System.out.printf("%nBest weight: %d%% moving / %d%% season%n",
+                bestPercent, 100 - bestPercent);
+        System.out.printf("Tuning MAE: %.3f | Tuning RMSE: %.3f%n", bestMae, bestRmse);
 
-        System.out.printf("%n--- Optimal Weight Combination ---%n");
-        System.out.printf("Moving average weight: %.0f%%%n", bestWeight * 100);
-        System.out.printf("Season average weight: %.0f%%%n", (1 - bestWeight) * 100);
-        System.out.printf("MAE:  %.3f%n", bestMAE);
-        System.out.printf("RMSE: %.3f%n", bestRMSE);
-
-        return bestWeight;
+        return bestPercent / 100.0;
     }
 }
