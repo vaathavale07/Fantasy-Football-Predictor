@@ -72,6 +72,6 @@ I explored how fantasy football helps first-year college students stay in touch 
 
 ## Roadmap
 
-- [x] Add the final English research paper to the project background.
-- [ ] Move selected ML experiments and visualization code to Python. Use NumPy and scikit-learn to check that the Python implementation matches the Java backtest on the same data splits and metrics.
 - [ ] Expand the projection and comparison tools to additional fantasy positions.
+- [ ] Move selected ML experiments and visualization code to Python. Use NumPy and scikit-learn to check that the Python implementation matches the Java backtest on the same data splits and metrics.
+- [ ] Migrate the Java Swing GUI to a modern, interactive web interface using JavaScript or TypeScript, with improved player search, comparison tools, and data visualizations.
