@@ -60,10 +60,14 @@ public class App {
             throw new IllegalArgumentException("Choose a regular-season week from 1 to 18.");
         }
 
+        String position = System.getProperty("fantasy.position", "WR").toUpperCase(java.util.Locale.ROOT);
+        if (!List.of("WR", "RB").contains(position)) {
+            throw new IllegalArgumentException("Choose WR or RB with -Dfantasy.position.");
+        }
         int firstDataSeason = 2020;
         int testSeason = 2026;
         Path dataDirectory = Path.of("data", "raw");
-        ArrayList<PlayerGameStats> games = DataLoader.loadSeasons(firstDataSeason, testSeason);
+        ArrayList<PlayerGameStats> games = DataLoader.loadSeasons(firstDataSeason, testSeason, position);
         ScheduleLoader scheduleLoader = new ScheduleLoader(
                 dataDirectory.resolve("schedules.csv")
         );
@@ -90,7 +94,7 @@ public class App {
 
         LinearRegressionModel regressionModel = coefficients == null
                 ? LinearRegressionModel.fit(games, extractor, trainingStart, trainingEnd, combinedModel)
-                : LinearRegressionModel.fromCoefficients(coefficients, combinedModel, false);
+                : LinearRegressionModel.fromCoefficients(coefficients, combinedModel, false, position);
         PredictionModel snapShareModel = null;
         if (useSnapShare) {
             if (coefficients == null) {
@@ -98,7 +102,7 @@ public class App {
                         games, extractor, trainingStart, trainingEnd, regressionModel
                 );
             } else if (coefficients.containsKey("snaps.intercept")) {
-                snapShareModel = LinearRegressionModel.fromCoefficients(coefficients, regressionModel, true);
+                snapShareModel = LinearRegressionModel.fromCoefficients(coefficients, regressionModel, true, position);
             }
         }
 
@@ -113,7 +117,7 @@ public class App {
         if (isBacktest) {
             Path output = args.length == 2 ? Path.of(args[1]) : null;
             try (CSVPrinter csv = output == null ? null : openBacktestCsv(output)) {
-                evaluateModels(evaluator, games, combinedModel, regressionModel, snapShareModel, testSeason, csv);
+                evaluateModels(evaluator, games, combinedModel, regressionModel, snapShareModel, testSeason, position, csv);
             }
             if (output != null) {
                 System.out.println("Wrote backtest predictions to " + output);
@@ -122,7 +126,7 @@ public class App {
         }
 
         PredictionModel starterModel = snapShareModel == null ? regressionModel : snapShareModel;
-        StartSit comparison = new StartSit(games, scheduleLoader, extractor, starterModel, testSeason);
+        StartSit comparison = new StartSit(games, scheduleLoader, extractor, starterModel, testSeason, position);
         if (mode.equals("ui")) {
             StartSitWindow.open(comparison, week);
             return;
@@ -143,6 +147,7 @@ public class App {
             PredictionModel regressionModel,
             PredictionModel snapShareModel,
             int testSeason,
+            String position,
             CSVPrinter csv) throws IOException {
 
         List<String> names = new ArrayList<>(List.of(
@@ -157,7 +162,7 @@ public class App {
         }
         EvaluationResult[] results = new EvaluationResult[models.size()];
 
-        System.out.printf("%n--- Held-out Model Evaluation (%d) ---%n", testSeason);
+        System.out.printf("%n--- Held-out %s Model Evaluation (%d) ---%n", position, testSeason);
         System.out.printf("%-20s %8s %8s %8s %8s%n",
                 "Model", "MAE", "RMSE", "Games", "Skipped");
 

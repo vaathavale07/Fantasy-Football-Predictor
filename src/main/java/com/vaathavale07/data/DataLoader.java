@@ -12,8 +12,12 @@ import org.apache.commons.csv.CSVRecord;
 
 public class DataLoader {
 
-    // Load regular-season WR statistics from a single CSV file
-    public static ArrayList<PlayerGameStats> loadFile(Path filePath)
+    public static ArrayList<PlayerGameStats> loadFile(Path filePath) throws IOException {
+        return loadFile(filePath, "WR");
+    }
+
+    // Load regular-season statistics from a single CSV file
+    public static ArrayList<PlayerGameStats> loadFile(Path filePath, String position)
             throws IOException {
 
         ArrayList<PlayerGameStats> games = new ArrayList<>();
@@ -28,8 +32,8 @@ public class DataLoader {
 
             for (CSVRecord row : parser) {
 
-                // Only include regular-season wide receivers
-                if (!row.get("position").equals("WR")
+                // Use regular-season games for the selected position
+                if (!row.get("position").equals(position)
                         || !row.get("season_type").equals("REG")) {
                     continue;
                 }
@@ -49,7 +53,8 @@ public class DataLoader {
                         parseDouble(row.get("target_share")),
                         Integer.parseInt(row.get("receiving_air_yards")),
                         Integer.parseInt(row.get("receiving_yards_after_catch")),
-                        Double.parseDouble(row.get("fantasy_points_ppr"))
+                        Double.parseDouble(row.get("fantasy_points_ppr")),
+                        Integer.parseInt(row.get("carries"))
                 );
 
                 games.add(game);
@@ -59,9 +64,13 @@ public class DataLoader {
         return games;
     }
 
-    // Load WR statistics across multiple seasons
+    public static ArrayList<PlayerGameStats> loadSeasons(int startYear, int endYear) throws IOException {
+        return loadSeasons(startYear, endYear, "WR");
+    }
+
+    // Load statistics across multiple seasons
     public static ArrayList<PlayerGameStats> loadSeasons(
-            int startYear, int endYear) throws IOException {
+            int startYear, int endYear, String position) throws IOException {
 
         ArrayList<PlayerGameStats> allGames = new ArrayList<>();
 
@@ -71,12 +80,12 @@ public class DataLoader {
                     "data/raw/player_stats_" + year + ".csv"
             );
 
-            ArrayList<PlayerGameStats> seasonGames = loadFile(filePath);
+            ArrayList<PlayerGameStats> seasonGames = loadFile(filePath, position);
 
             allGames.addAll(seasonGames);
 
             System.out.println(
-                    year + ": Loaded " + seasonGames.size() + " WR game records."
+                    year + ": Loaded " + seasonGames.size() + " " + position + " game records."
             );
         }
 

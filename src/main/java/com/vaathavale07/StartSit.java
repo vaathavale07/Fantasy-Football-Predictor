@@ -18,14 +18,16 @@ final class StartSit {
     private final FeatureExtractor extractor;
     private final PredictionModel model;
     private final int season;
+    private final String position;
 
     StartSit(List<PlayerGameStats> games, ScheduleLoader schedule,
-             FeatureExtractor extractor, PredictionModel model, int season) {
+             FeatureExtractor extractor, PredictionModel model, int season, String position) {
         this.games = games;
         this.schedule = schedule;
         this.extractor = extractor;
         this.model = model;
         this.season = season;
+        this.position = position;
     }
 
     List<Player> playersBefore(int week) {
@@ -54,7 +56,7 @@ final class StartSit {
         String[] fields = selection.trim().split("@", 2);
         String query = fields[0].trim();
         if (query.isEmpty()) {
-            throw new IllegalArgumentException("Enter a receiver's name.");
+            throw new IllegalArgumentException("Enter a player's name.");
         }
 
         var exactMatches = available.stream()
@@ -62,13 +64,13 @@ final class StartSit {
                 .toList();
         var matches = exactMatches.isEmpty() ? PlayerSearch.matching(available, query) : exactMatches;
         if (matches.isEmpty()) {
-            throw new IllegalArgumentException("No WR with prior game data matches " + query + ".");
+            throw new IllegalArgumentException("No " + position + " with prior game data matches " + query + ".");
         }
         if (matches.size() > 1) {
             String suggestions = String.join(", ",
                     matches.stream().limit(5).map(Player::toString).toList());
-            throw new IllegalArgumentException("Multiple receivers match " + query + ". Choices include "
-                    + suggestions + ". Use a full name or choose a receiver in the desktop app.");
+            throw new IllegalArgumentException("Multiple players match " + query + ". Choices include "
+                    + suggestions + ". Use a full name or choose a player in the desktop app.");
         }
 
         Player player = matches.getFirst();
@@ -81,7 +83,7 @@ final class StartSit {
 
     String compare(int week, List<Player> players) {
         if (players.size() < 2 || players.stream().map(Player::id).distinct().count() != players.size()) {
-            throw new IllegalArgumentException("Choose at least two different wide receivers.");
+            throw new IllegalArgumentException("Choose at least two different players.");
         }
 
         List<Projection> projections = new ArrayList<>();
@@ -100,7 +102,7 @@ final class StartSit {
 
         projections.sort(Comparator.comparingDouble(Projection::rankingPoints).reversed());
         StringBuilder output = new StringBuilder();
-        output.append(String.format(Locale.ROOT, "%d Week %d WR Start/Sit%n%n", season, week));
+        output.append(String.format(Locale.ROOT, "%d Week %d %s Start/Sit%n%n", season, week, position));
         output.append(String.format(Locale.ROOT, "%-26s %-13s %12s%n",
                 "Player", "Opponent", "Projected PPR"));
         for (Projection projection : projections) {

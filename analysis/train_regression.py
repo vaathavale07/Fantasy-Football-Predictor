@@ -15,6 +15,16 @@ SNAP_INPUTS = [*STANDARD_INPUTS, "avg_offensive_snap_share_last5"]
 IDENTITY = ["season", "week", "player_id", "team", "opponent"]
 
 
+def feature_sets(frame):
+    positions = frame["position"].unique().tolist() if "position" in frame else ["WR"]
+    if positions == ["WR"]:
+        return "WR", STANDARD_INPUTS, SNAP_INPUTS
+    if positions == ["RB"]:
+        standard = [*STANDARD_INPUTS[:-1], "opponent_avg_rb_ppr", "avg_carries_last5"]
+        return "RB", standard, [*standard, "avg_offensive_snap_share_last5"]
+    raise ValueError("Expected a feature export for exactly one supported position.")
+
+
 def fit(train, features):
     complete = np.isfinite(train[[*features, "actual_ppr"]]).all(axis=1)
     rows = train.loc[complete]
@@ -53,10 +63,11 @@ def train_and_compare(frame):
 
     result = holdout[[*IDENTITY, "actual_ppr"]].copy()
     fallback = holdout["combined_ppr"]
-    coefficients = ["schema=1"]
-    variants = [("standard", STANDARD_INPUTS)]
+    position, standard, snaps = feature_sets(frame)
+    coefficients = ["schema=1", f"position={position}"]
+    variants = [("standard", standard)]
     if holdout["java_snaps_ppr"].notna().any():
-        variants.append(("snaps", SNAP_INPUTS))
+        variants.append(("snaps", snaps))
     for name, features in variants:
         model, train_count = fit(train, features)
         predictions = predict(model, holdout, features, fallback)

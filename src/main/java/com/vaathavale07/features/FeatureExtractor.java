@@ -81,6 +81,8 @@ public class FeatureExtractor {
                 season,
                 week,
                 opponent,
+                history.getFirst().getPosition(),
+                average(previousGames, 5, PlayerGameStats::getCarries),
 
                 // Recent fantasy production
                 average(previousGames, 3, PlayerGameStats::getFantasyPointsPPR),
@@ -185,7 +187,7 @@ public class FeatureExtractor {
 
             int gameKey = game.getSeason() * 100 + game.getWeek();
 
-            // Combine statistics from all WRs in the same game
+            // Combine statistics from all players at the selected position in the same game
             gameTotals.merge(
                     gameKey,
                     statistic.applyAsDouble(game),

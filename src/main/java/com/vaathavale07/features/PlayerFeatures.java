@@ -5,6 +5,8 @@ public record PlayerFeatures(
         int season,
         int week,
         String opponent,
+        String position,
+        double avgCarriesLast5,
 
         // Recent fantasy production
         double avgPPRLast3,

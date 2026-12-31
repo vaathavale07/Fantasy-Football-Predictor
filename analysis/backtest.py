@@ -58,11 +58,11 @@ def summarize(predictions):
     return overall[["games", "skipped", "mae", "rmse", "mean_error"]], by_tier
 
 
-def plot_metrics(overall, by_tier, season, destination):
+def plot_metrics(overall, by_tier, season, destination, position):
     figure, (summary_ax, tier_ax) = plt.subplots(
         1, 2, figsize=(12, 4.6), layout="constrained", width_ratios=(1, 1.5)
     )
-    figure.suptitle(f"{season} WR fantasy football backtest", fontsize=16, fontweight="bold")
+    figure.suptitle(f"{season} {position} fantasy football backtest", fontsize=16, fontweight="bold")
     labels = overall.index.tolist()
     y = np.arange(len(labels))
 
@@ -111,7 +111,8 @@ def main():
         args.output_dir.mkdir(parents=True, exist_ok=True)
         overall.to_csv(args.output_dir / "metrics.csv")
         by_tier.to_csv(args.output_dir / "metrics-by-tier.csv")
-        plot_metrics(overall, by_tier, season, args.output_dir / "backtest-mae.png")
+        position = predictions["position"].iat[0] if "position" in predictions else "WR"
+        plot_metrics(overall, by_tier, season, args.output_dir / "backtest-mae.png", position)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Analysis failed: {error}\n")
 

@@ -1,6 +1,6 @@
 # Fantasy Football Predictor
 
-Compare NFL wide receivers for a fantasy lineup spot using projected weekly PPR points. The app estimates each player's score from games played before the selected week, checks the schedule for the matchup, and recommends the player with the highest projection.
+Compare NFL wide receivers or running backs for a fantasy lineup spot using projected weekly PPR points. The app estimates each player's score from games played before the selected week, checks the schedule for the matchup, and recommends the player with the highest projection.
 
 ## Start/Sit Demo
 
@@ -93,6 +93,29 @@ mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
   -Dfantasy.coefficients=target/regression/coefficients.properties -Dexec.args=ui
 ```
 
+### Running backs
+
+Use `-Dfantasy.position=RB` with the comparison, desktop picker, backtest, or feature export. Each run compares players at one position. RB projections use full PPR scoring and add recent carries to the model inputs. Defensive matchup features measure opponent points allowed to RBs.
+
+```bash
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dfantasy.position=RB -Dexec.args='compare 17 "Bijan Robinson" "Jahmyr Gibbs"'
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dfantasy.position=RB -Dexec.args="export-features target/rb/features.csv"
+python3 analysis/train_regression.py target/rb/features.csv --output-dir target/rb
+```
+
+Open the RB desktop picker.
+
+```bash
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dfantasy.position=RB -Dexec.args=ui
+```
+
+On 1,359 held-out 2026 RB games, the tuned combined average had the lowest MAE (4.327 PPR points). The snap-share regression had the lowest RMSE (6.076 PPR points).
+
+To use the Python fit in Java, pass `-Dfantasy.position=RB` and `-Dfantasy.coefficients=target/rb/coefficients.properties` together.
+
 ## Motivation and Research Background
 
 Fantasy football is more than a competitive game; it provides a shared activity that helps people maintain friendships and stay connected, even when they are geographically separated.
@@ -103,6 +126,9 @@ This research reinforced my interest in fantasy football and its social signific
 
 ## Roadmap
 
-- [ ] Expand the projection and comparison tools to additional fantasy positions.
-- [ ] Move selected ML experiments and visualization code to Python. Use NumPy and scikit-learn to check that the Python implementation matches the Java backtest on the same data splits and metrics.
+- [x] Add running back projections and start/sit comparisons.
+- [ ] Expand projections and comparisons to additional positions such as TE and QB.
+- [ ] Add standard (non-PPR), half-PPR, and full PPR scoring options.
+- [ ] Compare players across positions for eligible lineup slots, such as WR vs. RB at FLEX.
+- [x] Add Python backtest reports and scikit-learn regression training, with verified Java parity.
 - [ ] Migrate the Java Swing GUI to a modern, interactive web interface using JavaScript or TypeScript, with improved player search, comparison tools, and data visualizations.

@@ -11,11 +11,18 @@ import java.util.Properties;
 public class LinearRegressionModel implements PredictionModel {
 
     private static final SeasonAverageModel SEASON_AVERAGE = new SeasonAverageModel();
-    public static final List<String> INPUT_NAMES = List.of(
+    private static final List<String> WR_INPUT_NAMES = List.of(
             "intercept", "avg_ppr_last5", "avg_ppr_last10", "season_average_ppr",
             "avg_targets_last5", "opponent_avg_wr_ppr", "avg_offensive_snap_share_last5"
     );
-    private static final int STANDARD_INPUT_COUNT = INPUT_NAMES.size() - 1;
+    private static final List<String> RB_INPUT_NAMES = List.of(
+            "intercept", "avg_ppr_last5", "avg_ppr_last10", "season_average_ppr",
+            "avg_targets_last5", "opponent_avg_rb_ppr", "avg_carries_last5", "avg_offensive_snap_share_last5"
+    );
+
+    public static List<String> inputNames(String position) {
+        return "RB".equals(position) ? RB_INPUT_NAMES : WR_INPUT_NAMES;
+    }
 
     private final double[] coefficients;
     private final PredictionModel fallback;
@@ -48,16 +55,20 @@ public class LinearRegressionModel implements PredictionModel {
     }
 
     public static LinearRegressionModel fromCoefficients(
-            Properties properties, PredictionModel fallback, boolean includeSnapShare) {
+            Properties properties, PredictionModel fallback, boolean includeSnapShare, String position) {
         if (!"1".equals(properties.getProperty("schema"))) {
             throw new IllegalArgumentException("Unsupported regression coefficient schema.");
         }
 
+        if (!position.equals(properties.getProperty("position", "WR"))) {
+            throw new IllegalArgumentException("Regression coefficients do not match position " + position);
+        }
+        List<String> names = inputNames(position);
         String prefix = includeSnapShare ? "snaps." : "standard.";
-        int inputCount = includeSnapShare ? INPUT_NAMES.size() : STANDARD_INPUT_COUNT;
+        int inputCount = names.size() - (includeSnapShare ? 0 : 1);
         double[] coefficients = new double[inputCount];
         for (int i = 0; i < inputCount; i++) {
-            String key = prefix + INPUT_NAMES.get(i);
+            String key = prefix + names.get(i);
             String value = properties.getProperty(key);
             if (value == null) {
                 throw new IllegalArgumentException("Missing coefficient: " + key);
@@ -78,7 +89,7 @@ public class LinearRegressionModel implements PredictionModel {
             PredictionModel fallback,
             boolean includeSnapShare) {
 
-        int inputCount = STANDARD_INPUT_COUNT + (includeSnapShare ? 1 : 0);
+        int inputCount = inputNames(games.getFirst().getPosition()).size() - (includeSnapShare ? 0 : 1);
         double[][] upper = new double[inputCount][inputCount];
         double[] transformedTargets = new double[inputCount];
         int trainingRows = 0;
@@ -142,6 +153,10 @@ public class LinearRegressionModel implements PredictionModel {
                 features.avgTargetsLast5(),
                 features.opponentAvgPPRAllowed()
         };
+        if ("RB".equals(features.position())) {
+            standard = Arrays.copyOf(standard, standard.length + 1);
+            standard[standard.length - 1] = features.avgCarriesLast5();
+        }
         if (!includeSnapShare) {
             return standard;
         }

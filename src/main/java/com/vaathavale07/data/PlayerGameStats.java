@@ -14,6 +14,7 @@ public class PlayerGameStats {
     private final String opponent;
 
     // Receiving statistics
+    private final int carries;
     private final int targets;
     private final int receptions;
     private final int receivingYards;
@@ -33,6 +34,16 @@ public class PlayerGameStats {
             int targets, int receptions, int receivingYards,
             int receivingTouchdowns, double targetShare,
             int airYards, int yardsAfterCatch, double fantasyPointsPPR) {
+        this(playerId, playerName, position, season, week, team, opponent, targets,
+                receptions, receivingYards, receivingTouchdowns, targetShare, airYards,
+                yardsAfterCatch, fantasyPointsPPR, 0);
+    }
+
+    public PlayerGameStats(
+            String playerId, String playerName, String position,
+            int season, int week, String team, String opponent,
+            int targets, int receptions, int receivingYards, int receivingTouchdowns,
+            double targetShare, int airYards, int yardsAfterCatch, double fantasyPointsPPR, int carries) {
 
         this.playerId = playerId;
         this.playerName = playerName;
@@ -43,6 +54,7 @@ public class PlayerGameStats {
         this.team = team;
         this.opponent = opponent;
 
+        this.carries = carries;
         this.targets = targets;
         this.receptions = receptions;
         this.receivingYards = receivingYards;
@@ -81,6 +93,10 @@ public class PlayerGameStats {
 
     public String getOpponent() {
         return opponent;
+    }
+
+    public int getCarries() {
+        return carries;
     }
 
     public int getTargets() {

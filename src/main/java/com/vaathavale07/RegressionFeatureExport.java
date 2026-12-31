@@ -21,10 +21,11 @@ final class RegressionFeatureExport {
                       PredictionModel combined, PredictionModel standard, PredictionModel snaps)
             throws IOException {
         var header = new ArrayList<>(List.of(
-                "split", "season", "week", "player_id", "team", "opponent", "actual_ppr",
+                "split", "season", "week", "player_id", "team", "opponent", "position", "actual_ppr",
                 "combined_ppr", "java_standard_ppr", "java_snaps_ppr"
         ));
-        header.addAll(LinearRegressionModel.INPUT_NAMES.subList(1, LinearRegressionModel.INPUT_NAMES.size()));
+        var names = LinearRegressionModel.inputNames(games.getFirst().getPosition());
+        header.addAll(names.subList(1, names.size()));
         var format = CSVFormat.DEFAULT.builder().setHeader(header.toArray(String[]::new)).get();
 
         try (var csv = format.print(output, StandardCharsets.UTF_8)) {
@@ -39,7 +40,7 @@ final class RegressionFeatureExport {
                 );
                 var row = new ArrayList<Object>(List.of(
                         holdout ? "holdout" : "train", season, game.getWeek(), game.getPlayerId(),
-                        game.getTeam(), game.getOpponent(), game.getFantasyPointsPPR(),
+                        game.getTeam(), game.getOpponent(), game.getPosition(), game.getFantasyPointsPPR(),
                         holdout ? combined.predict(features) : Double.NaN,
                         holdout ? standard.predict(features) : Double.NaN,
                         holdout && snaps != null ? snaps.predict(features) : Double.NaN

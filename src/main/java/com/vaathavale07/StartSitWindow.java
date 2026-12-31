@@ -37,8 +37,8 @@ final class StartSitWindow {
 
     static JPanel createContent(StartSit comparison, int initialWeek) {
         JSpinner week = new JSpinner(new SpinnerNumberModel(initialWeek, 1, 18, 1));
-        ReceiverPicker first = new ReceiverPicker("First receiver");
-        ReceiverPicker second = new ReceiverPicker("Second receiver");
+        ReceiverPicker first = new ReceiverPicker("First player");
+        ReceiverPicker second = new ReceiverPicker("Second player");
         JButton compare = new JButton("Compare players");
         JTextArea output = new JTextArea(12, 76);
         output.setEditable(false);
@@ -50,7 +50,7 @@ final class StartSitWindow {
             var players = comparison.playersBefore((int) week.getValue());
             first.setPlayers(players);
             second.setPlayers(players);
-            output.setText("Choose two wide receivers to compare.");
+            output.setText("Choose two players to compare.");
         };
         loadPlayers.run();
         week.addChangeListener(event -> loadPlayers.run());
@@ -58,7 +58,7 @@ final class StartSitWindow {
             StartSit.Player one = first.selectedPlayer();
             StartSit.Player two = second.selectedPlayer();
             if (one == null || two == null) {
-                output.setText("Choose two wide receivers to compare.");
+                output.setText("Choose two players to compare.");
                 return;
             }
 
@@ -103,11 +103,11 @@ final class StartSitWindow {
 
             JLabel searchLabel = new JLabel(label);
             searchLabel.setLabelFor(search);
-            search.getAccessibleContext().setAccessibleDescription("Type a name, then select a receiver below.");
+            search.getAccessibleContext().setAccessibleDescription("Type a name, then select a player below.");
             results.getAccessibleContext().setAccessibleName(label + " search results");
             results.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             results.setVisibleRowCount(5);
-            results.setPrototypeCellValue(new StartSit.Player("", "Example Receiver", "TEAM"));
+            results.setPrototypeCellValue(new StartSit.Player("", "Example Player", "TEAM"));
 
             JPanel header = new JPanel(new BorderLayout(0, 3));
             header.add(searchLabel, BorderLayout.NORTH);
@@ -164,9 +164,9 @@ final class StartSitWindow {
             if (selected != null) {
                 status.setText("Selected: " + selected);
             } else if (size == 0) {
-                status.setText("No matching receivers");
+                status.setText("No matching players");
             } else {
-                status.setText(size + (size == 1 ? " match. Select the receiver." : " matches. Select a receiver."));
+                status.setText(size + (size == 1 ? " match. Select the player." : " matches. Select a player."));
             }
         }
     }
