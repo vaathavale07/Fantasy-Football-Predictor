@@ -7,6 +7,7 @@ import com.vaathavale07.models.PredictionModel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class ModelEvaluator {
 
@@ -37,6 +38,16 @@ public class ModelEvaluator {
             int startSeason,
             int endSeason,
             PredictionModel tierReference) {
+        return evaluate(model, games, startSeason, endSeason, tierReference, null);
+    }
+
+    public EvaluationResult evaluate(
+            PredictionModel model,
+            List<PlayerGameStats> games,
+            int startSeason,
+            int endSeason,
+            PredictionModel tierReference,
+            Consumer<GamePrediction> onPrediction) {
 
         double absoluteErrorSum = 0;
         double squaredErrorSum = 0;
@@ -61,7 +72,15 @@ public class ModelEvaluator {
             double prediction = model.predict(features);
             double actual = game.getFantasyPointsPPR();
 
-            if (!Double.isFinite(prediction) || !Double.isFinite(actual)) {
+            boolean evaluated = Double.isFinite(prediction) && Double.isFinite(actual);
+            double tierProjection = Double.NaN;
+            if (evaluated || onPrediction != null) {
+                tierProjection = tierReference == model ? prediction : tierReference.predict(features);
+            }
+            if (onPrediction != null) {
+                onPrediction.accept(new GamePrediction(game, prediction, tierProjection));
+            }
+            if (!evaluated) {
                 skipped++;
                 continue;
             }
@@ -71,10 +90,6 @@ public class ModelEvaluator {
             absoluteErrorSum += absoluteError;
             squaredErrorSum += error * error;
             count++;
-
-            double tierProjection = tierReference == model
-                    ? prediction
-                    : tierReference.predict(features);
 
             if (Double.isFinite(tierProjection)) {
                 int tierIndex = scoringTierIndex(tierProjection);
@@ -106,6 +121,9 @@ public class ModelEvaluator {
         }
         return SCORING_TIERS.size() - 1;
     }
+
+    public record GamePrediction(
+            PlayerGameStats game, double predictedPpr, double tierReferencePpr) {}
 
     private record ScoringTier(String label, double upperBound) {}
 }

@@ -60,6 +60,39 @@ mvn clean test
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App -Dexec.args=backtest
 ```
 
+### Python backtest analysis
+
+Java can export each held-out prediction as a CSV, including its actual score, model prediction, and combined-average tier reference. A Python script uses pandas and NumPy to compute MAE, RMSE, and mean signed error overall and by tier. Positive mean error means overprediction. Matplotlib plots overall and tiered MAE.
+
+Run from the repository root with Python 3.10 or newer.
+
+```bash
+python3 -m pip install -r analysis/requirements.txt
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dexec.args="backtest target/backtest/predictions.csv"
+python3 analysis/backtest.py target/backtest/predictions.csv
+```
+
+The report writes `metrics.csv`, `metrics-by-tier.csv`, and `backtest-mae.png` to `target/backtest/`. Use `--output-dir` to choose another output folder.
+
+### Train regression in Python
+
+The feature export uses the same pregame inputs as Java. Scikit-learn fits on 2021–2025 and checks its 2026 predictions against the Java regressions, including their fallback behavior. The snap-share variant is included when snap data is available.
+
+```bash
+python3 -m pip install -r analysis/requirements.txt
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dexec.args="export-features target/regression/features.csv"
+python3 analysis/train_regression.py target/regression/features.csv
+```
+
+If the predictions agree, the script writes `holdout-predictions.csv` and `coefficients.properties` to `target/regression/`. The Java app can load those coefficients for the backtest, terminal comparison, or desktop picker. This example opens the desktop picker.
+
+```bash
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dfantasy.coefficients=target/regression/coefficients.properties -Dexec.args=ui
+```
+
 ## Motivation and Research Background
 
 Fantasy football is more than a competitive game; it provides a shared activity that helps people maintain friendships and stay connected, even when they are geographically separated.

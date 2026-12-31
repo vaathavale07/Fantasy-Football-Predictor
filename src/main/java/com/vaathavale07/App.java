@@ -14,12 +14,16 @@ import com.vaathavale07.models.MovingAverageModel;
 import com.vaathavale07.models.PredictionModel;
 import com.vaathavale07.models.SeasonAverageModel;
 
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVPrinter;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 
 public class App {
 
@@ -33,16 +37,19 @@ public class App {
 
     private static void run(String[] args) throws IOException {
         if (args.length == 0 || args[0].equals("--help")) {
-            System.out.println("Usage: compare WEEK PLAYER PLAYER [PLAYER ...] | ui | backtest");
+            System.out.println("Usage: compare WEEK PLAYER PLAYER [PLAYER ...] | ui | backtest [CSV_PATH] | export-features CSV_PATH");
             return;
         }
 
         String mode = args[0];
         boolean isBacktest = mode.equals("backtest");
-        if ((!isBacktest && !mode.equals("ui") && !mode.equals("compare"))
+        boolean exportFeatures = mode.equals("export-features");
+        if ((!isBacktest && !exportFeatures && !mode.equals("ui") && !mode.equals("compare"))
                 || (mode.equals("compare") && args.length < 4)
-                || (!mode.equals("compare") && args.length != 1)) {
-            throw new IllegalArgumentException("Usage: compare WEEK PLAYER PLAYER [PLAYER ...] | ui | backtest");
+                || (mode.equals("ui") && args.length != 1)
+                || (isBacktest && args.length > 2)
+                || (exportFeatures && args.length != 2)) {
+            throw new IllegalArgumentException("Usage: compare WEEK PLAYER PLAYER [PLAYER ...] | ui | backtest [CSV_PATH] | export-features CSV_PATH");
         }
         if (mode.equals("ui") && GraphicsEnvironment.isHeadless()) {
             throw new IllegalArgumentException("The desktop app needs a graphical session. Use compare in this terminal.");
@@ -72,16 +79,45 @@ public class App {
         int trainingEnd = 2025;
         double optimalWeight = optimizer.optimize(games, trainingStart, trainingEnd, isBacktest);
         PredictionModel combinedModel = new CombinedAverageModel(optimalWeight);
-        LinearRegressionModel regressionModel = LinearRegressionModel.fit(
-                games, extractor, trainingStart, trainingEnd, combinedModel
-        );
-        PredictionModel snapShareModel = useSnapShare
-                ? LinearRegressionModel.fitWithSnapShare(
+        String coefficientFile = System.getProperty("fantasy.coefficients");
+        Properties coefficients = null;
+        if (coefficientFile != null && !exportFeatures) {
+            coefficients = new Properties();
+            try (var reader = Files.newBufferedReader(Path.of(coefficientFile))) {
+                coefficients.load(reader);
+            }
+        }
+
+        LinearRegressionModel regressionModel = coefficients == null
+                ? LinearRegressionModel.fit(games, extractor, trainingStart, trainingEnd, combinedModel)
+                : LinearRegressionModel.fromCoefficients(coefficients, combinedModel, false);
+        PredictionModel snapShareModel = null;
+        if (useSnapShare) {
+            if (coefficients == null) {
+                snapShareModel = LinearRegressionModel.fitWithSnapShare(
                         games, extractor, trainingStart, trainingEnd, regressionModel
-                )
-                : null;
+                );
+            } else if (coefficients.containsKey("snaps.intercept")) {
+                snapShareModel = LinearRegressionModel.fromCoefficients(coefficients, regressionModel, true);
+            }
+        }
+
+        if (exportFeatures) {
+            Path output = Path.of(args[1]);
+            Files.createDirectories(output.toAbsolutePath().getParent());
+            RegressionFeatureExport.write(output, games, extractor, trainingStart, trainingEnd,
+                    testSeason, combinedModel, regressionModel, snapShareModel);
+            System.out.println("Wrote regression features to " + output);
+            return;
+        }
         if (isBacktest) {
-            evaluateModels(evaluator, games, combinedModel, regressionModel, snapShareModel, testSeason);
+            Path output = args.length == 2 ? Path.of(args[1]) : null;
+            try (CSVPrinter csv = output == null ? null : openBacktestCsv(output)) {
+                evaluateModels(evaluator, games, combinedModel, regressionModel, snapShareModel, testSeason, csv);
+            }
+            if (output != null) {
+                System.out.println("Wrote backtest predictions to " + output);
+            }
             return;
         }
 
@@ -106,7 +142,8 @@ public class App {
             PredictionModel combinedModel,
             PredictionModel regressionModel,
             PredictionModel snapShareModel,
-            int testSeason) {
+            int testSeason,
+            CSVPrinter csv) throws IOException {
 
         List<String> names = new ArrayList<>(List.of(
                 "Moving Average", "Season Average", "Combined Average", "Linear Regression"
@@ -125,9 +162,19 @@ public class App {
                 "Model", "MAE", "RMSE", "Games", "Skipped");
 
         for (int i = 0; i < models.size(); i++) {
+            List<ModelEvaluator.GamePrediction> predictions = new ArrayList<>();
             EvaluationResult result = evaluator.evaluate(
-                    models.get(i), games, testSeason, testSeason, combinedModel
+                    models.get(i), games, testSeason, testSeason, combinedModel,
+                    csv == null ? null : predictions::add
             );
+            if (csv != null) {
+                for (ModelEvaluator.GamePrediction prediction : predictions) {
+                    PlayerGameStats game = prediction.game();
+                    csv.printRecord(game.getSeason(), game.getWeek(), game.getPlayerId(), game.getPlayerName(),
+                            game.getPosition(), game.getTeam(), game.getOpponent(), names.get(i),
+                            game.getFantasyPointsPPR(), prediction.predictedPpr(), prediction.tierReferencePpr());
+                }
+            }
             results[i] = result;
 
             System.out.printf("%-20s %8.3f %8.3f %8d %8d%n",
@@ -149,5 +196,14 @@ public class App {
                         names.get(i), tier.projectedPprRange(), mae, tier.gamesEvaluated());
             }
         }
+    }
+
+    private static CSVPrinter openBacktestCsv(Path output) throws IOException {
+        Files.createDirectories(output.toAbsolutePath().getParent());
+        CSVFormat format = CSVFormat.DEFAULT.builder().setHeader(
+                "season", "week", "player_id", "player", "position", "team", "opponent", "model",
+                "actual_ppr", "predicted_ppr", "tier_reference_ppr"
+        ).get();
+        return format.print(output, java.nio.charset.StandardCharsets.UTF_8);
     }
 }

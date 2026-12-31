@@ -112,7 +112,16 @@ final class StartSit {
         }
 
         Projection best = projections.getFirst();
-        double margin = best.points() - projections.get(1).points();
+        double runnerUp = projections.get(1).points();
+        double margin = Double.NaN;
+
+        if (Double.isFinite(best.points()) && Double.isFinite(runnerUp)) {
+            var displayedBest = new java.math.BigDecimal(
+                    String.format(Locale.ROOT, "%.2f", best.points()));
+            var displayedRunnerUp = new java.math.BigDecimal(
+                    String.format(Locale.ROOT, "%.2f", runnerUp));
+            margin = displayedBest.subtract(displayedRunnerUp).doubleValue();
+        }
         if (!Double.isFinite(best.points())) {
             output.append("\nNo recommendation. None of the selected players has a projection.\n");
         } else if (!Double.isFinite(margin)) {

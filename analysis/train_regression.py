@@ -1,0 +1,100 @@
+"""Fit the Java project's regressions in scikit-learn and verify holdout parity."""
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+STANDARD_INPUTS = [
+    "avg_ppr_last5", "avg_ppr_last10", "season_average_ppr",
+    "avg_targets_last5", "opponent_avg_wr_ppr",
+]
+SNAP_INPUTS = [*STANDARD_INPUTS, "avg_offensive_snap_share_last5"]
+IDENTITY = ["season", "week", "player_id", "team", "opponent"]
+
+
+def fit(train, features):
+    complete = np.isfinite(train[[*features, "actual_ppr"]]).all(axis=1)
+    rows = train.loc[complete]
+    if len(rows) < len(features) + 1:
+        raise ValueError(f"Too few complete training rows for {features}")
+    model = LinearRegression().fit(rows[features], rows["actual_ppr"])
+    if model.rank_ != len(features):
+        raise ValueError(f"Training features are linearly dependent: {features}")
+    return model, len(rows)
+
+
+def predict(model, rows, features, fallback):
+    inputs = rows[features]
+    complete = np.isfinite(inputs).all(axis=1)
+    predictions = fallback.copy()
+    if complete.any():
+        predictions.loc[complete] = model.predict(inputs.loc[complete])
+    return predictions
+
+
+def verify_parity(predictions, reference):
+    usable = np.isfinite(reference)
+    if not np.array_equal(np.isfinite(predictions), usable) or not usable.any():
+        raise ValueError(f"Prediction coverage differs from Java for {reference.name}")
+    difference = (predictions[usable] - reference[usable]).abs().max()
+    if difference > 1e-8:
+        raise ValueError(f"{reference.name} differs from Java by up to {difference:.9g} PPR")
+    return difference
+
+
+def train_and_compare(frame):
+    train = frame.loc[frame["split"].eq("train")]
+    holdout = frame.loc[frame["split"].eq("holdout")]
+    if train.empty or holdout.empty or train["season"].max() >= holdout["season"].min():
+        raise ValueError("Expected a nonempty training split strictly before the holdout.")
+
+    result = holdout[[*IDENTITY, "actual_ppr"]].copy()
+    fallback = holdout["combined_ppr"]
+    coefficients = ["schema=1"]
+    variants = [("standard", STANDARD_INPUTS)]
+    if holdout["java_snaps_ppr"].notna().any():
+        variants.append(("snaps", SNAP_INPUTS))
+    for name, features in variants:
+        model, train_count = fit(train, features)
+        predictions = predict(model, holdout, features, fallback)
+        reference = holdout[f"java_{name}_ppr"]
+        max_difference = verify_parity(predictions, reference)
+        result[f"python_{name}_ppr"] = predictions
+        result[reference.name] = reference
+        coefficients.append(f"{name}.intercept={model.intercept_:.17g}")
+        coefficients.extend(
+            f"{name}.{feature}={weight:.17g}"
+            for feature, weight in zip(features, model.coef_, strict=True)
+        )
+        valid = np.isfinite(predictions) & np.isfinite(holdout["actual_ppr"])
+        errors = predictions[valid] - holdout.loc[valid, "actual_ppr"]
+        print(f"{name}: {train_count:,} training rows, {len(errors):,} holdout games, "
+              f"MAE {errors.abs().mean():.3f}, RMSE {np.sqrt(errors.pow(2).mean()):.3f}, "
+              f"max Java difference {max_difference:.2e} PPR")
+        fallback = predictions
+    return result, "\n".join(coefficients) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("features", type=Path)
+    parser.add_argument("--output-dir", type=Path, default=Path("target/regression"))
+    args = parser.parse_args()
+
+    try:
+        frame = pd.read_csv(args.features)
+        predictions, coefficients = train_and_compare(frame)
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        predictions.to_csv(args.output_dir / "holdout-predictions.csv", index=False)
+        (args.output_dir / "coefficients.properties").write_text(coefficients, encoding="utf-8")
+    except (KeyError, OSError, ValueError) as error:
+        parser.exit(1, f"Training failed: {error}\n")
+
+    print(f"Wrote verified predictions and coefficients to {args.output_dir}")
+
+
+if __name__ == "__main__":
+    main()

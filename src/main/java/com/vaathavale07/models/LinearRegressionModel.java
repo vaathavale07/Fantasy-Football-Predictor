@@ -6,11 +6,16 @@ import com.vaathavale07.features.PlayerFeatures;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Properties;
 
 public class LinearRegressionModel implements PredictionModel {
 
     private static final SeasonAverageModel SEASON_AVERAGE = new SeasonAverageModel();
-    private static final int STANDARD_INPUT_COUNT = 6; // Includes the intercept.
+    public static final List<String> INPUT_NAMES = List.of(
+            "intercept", "avg_ppr_last5", "avg_ppr_last10", "season_average_ppr",
+            "avg_targets_last5", "opponent_avg_wr_ppr", "avg_offensive_snap_share_last5"
+    );
+    private static final int STANDARD_INPUT_COUNT = INPUT_NAMES.size() - 1;
 
     private final double[] coefficients;
     private final PredictionModel fallback;
@@ -40,6 +45,29 @@ public class LinearRegressionModel implements PredictionModel {
             int endSeason,
             LinearRegressionModel fallback) {
         return fit(games, extractor, startSeason, endSeason, fallback, true);
+    }
+
+    public static LinearRegressionModel fromCoefficients(
+            Properties properties, PredictionModel fallback, boolean includeSnapShare) {
+        if (!"1".equals(properties.getProperty("schema"))) {
+            throw new IllegalArgumentException("Unsupported regression coefficient schema.");
+        }
+
+        String prefix = includeSnapShare ? "snaps." : "standard.";
+        int inputCount = includeSnapShare ? INPUT_NAMES.size() : STANDARD_INPUT_COUNT;
+        double[] coefficients = new double[inputCount];
+        for (int i = 0; i < inputCount; i++) {
+            String key = prefix + INPUT_NAMES.get(i);
+            String value = properties.getProperty(key);
+            if (value == null) {
+                throw new IllegalArgumentException("Missing coefficient: " + key);
+            }
+            coefficients[i] = Double.parseDouble(value);
+            if (!Double.isFinite(coefficients[i])) {
+                throw new IllegalArgumentException("Invalid coefficient: " + key);
+            }
+        }
+        return new LinearRegressionModel(coefficients, fallback, includeSnapShare);
     }
 
     private static LinearRegressionModel fit(
@@ -105,7 +133,7 @@ public class LinearRegressionModel implements PredictionModel {
         return prediction;
     }
 
-    private static double[] inputsFor(PlayerFeatures features, boolean includeSnapShare) {
+    public static double[] inputsFor(PlayerFeatures features, boolean includeSnapShare) {
         double[] standard = {
                 1.0,
                 features.avgPPRLast5(),
