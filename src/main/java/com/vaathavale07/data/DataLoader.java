@@ -54,7 +54,10 @@ public class DataLoader {
                         Integer.parseInt(row.get("receiving_air_yards")),
                         Integer.parseInt(row.get("receiving_yards_after_catch")),
                         Double.parseDouble(row.get("fantasy_points_ppr")),
-                        Integer.parseInt(row.get("carries"))
+                        Integer.parseInt(row.get("carries")),
+                        position.equals("QB") ? Integer.parseInt(row.get("attempts")) : 0,
+                        position.equals("QB") ? Integer.parseInt(row.get("passing_yards")) : 0,
+                        position.equals("QB") ? Integer.parseInt(row.get("rushing_yards")) : 0
                 );
 
                 games.add(game);

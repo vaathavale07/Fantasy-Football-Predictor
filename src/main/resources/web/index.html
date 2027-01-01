@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fantasy Football Predictor</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="hero shell">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">F</span> Fantasy Football Predictor</div>
+      <h1>Who should<br>you start?</h1>
+      <p>Compare weekly NFL fantasy projections in full PPR.</p>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="lineup" aria-labelledby="lineup-title">
+      <div class="lineup-header">
+        <h2 id="lineup-title">Start / Sit</h2>
+        <label class="week-control" for="week"><span>Week</span><select id="week"></select></label>
+      </div>
+      <div class="slots" role="group" aria-label="Lineup position">
+        <button type="button" data-slot="WR" aria-pressed="false">WR</button>
+        <button type="button" data-slot="RB" aria-pressed="false">RB</button>
+        <button type="button" data-slot="TE" aria-pressed="false">TE</button>
+        <button type="button" data-slot="QB" aria-pressed="false">QB</button>
+        <button type="button" data-slot="FLEX" aria-pressed="true">FLEX</button>
+        <button type="button" data-slot="SUPERFLEX" aria-pressed="false">SUPERFLEX</button>
+      </div>
+      <p id="slot-help" class="slot-help"></p>
+      <div class="picks" id="picks"></div>
+      <div class="status" id="load-status" role="status"></div>
+      <section id="result" class="result" aria-live="polite" hidden></section>
+    </section>
+    <p class="footnote">Teams reflect the latest recorded game before the selected week. Check current roster and injury reports before setting your lineup.</p>
+  </main>
+</body>
+</html>

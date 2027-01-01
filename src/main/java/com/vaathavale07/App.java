@@ -20,12 +20,18 @@ import org.apache.commons.csv.CSVPrinter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Properties;
 
 public class App {
+    private static final List<String> POSITIONS = List.of("WR", "RB", "TE", "QB");
+    private static final int FIRST_SEASON = 2020;
+    private static final int TRAINING_START = 2021;
+    private static final int TRAINING_END = 2025;
+    private static final int SEASON = 2026;
 
     public static void main(String[] args) throws IOException {
         try {
@@ -51,73 +57,54 @@ public class App {
                 || (exportFeatures && args.length != 2)) {
             throw new IllegalArgumentException("Usage: compare WEEK PLAYER PLAYER [PLAYER ...] | ui | backtest [CSV_PATH] | export-features CSV_PATH");
         }
-        if (mode.equals("ui") && GraphicsEnvironment.isHeadless()) {
-            throw new IllegalArgumentException("The desktop app needs a graphical session. Use compare in this terminal.");
-        }
-
         int week = mode.equals("compare") ? Integer.parseInt(args[1]) : 17;
         if (week < 1 || week > 18) {
             throw new IllegalArgumentException("Choose a regular-season week from 1 to 18.");
         }
 
-        String position = System.getProperty("fantasy.position", "WR").toUpperCase(java.util.Locale.ROOT);
-        if (!List.of("WR", "RB").contains(position)) {
-            throw new IllegalArgumentException("Choose WR or RB with -Dfantasy.position.");
+        String position = System.getProperty("fantasy.position", mode.equals("ui") ? "FLEX" : "WR").toUpperCase(Locale.ROOT);
+        if (!POSITIONS.contains(position) && !(mode.equals("ui") && List.of("FLEX", "SUPERFLEX").contains(position))) {
+            throw new IllegalArgumentException("Choose WR, RB, TE, or QB with -Dfantasy.position.");
         }
-        int firstDataSeason = 2020;
-        int testSeason = 2026;
         Path dataDirectory = Path.of("data", "raw");
-        ArrayList<PlayerGameStats> games = DataLoader.loadSeasons(firstDataSeason, testSeason, position);
-        ScheduleLoader scheduleLoader = new ScheduleLoader(
-                dataDirectory.resolve("schedules.csv")
-        );
+        ScheduleLoader scheduleLoader = new ScheduleLoader(dataDirectory.resolve("schedules.csv"));
         boolean useSnapShare = Files.exists(dataDirectory.resolve("players.csv"));
         OffensiveSnapHistory snapHistory = useSnapShare
-                ? OffensiveSnapHistory.load(dataDirectory, firstDataSeason, testSeason)
+                ? OffensiveSnapHistory.load(dataDirectory, FIRST_SEASON, SEASON)
                 : OffensiveSnapHistory.empty();
-        FeatureExtractor extractor = new FeatureExtractor(games, snapHistory);
+        Properties coefficients = exportFeatures ? null : loadCoefficients();
 
-        ModelEvaluator evaluator = new ModelEvaluator(extractor);
-        WeightOptimizer optimizer = new WeightOptimizer(evaluator);
-        int trainingStart = 2021;
-        int trainingEnd = 2025;
-        double optimalWeight = optimizer.optimize(games, trainingStart, trainingEnd, isBacktest);
-        PredictionModel combinedModel = new CombinedAverageModel(optimalWeight);
-        String coefficientFile = System.getProperty("fantasy.coefficients");
-        Properties coefficients = null;
-        if (coefficientFile != null && !exportFeatures) {
-            coefficients = new Properties();
-            try (var reader = Files.newBufferedReader(Path.of(coefficientFile))) {
-                coefficients.load(reader);
+        if (mode.equals("ui")) {
+            var comparisons = new LinkedHashMap<String, StartSit>();
+            for (String slot : POSITIONS) {
+                // A coefficient file is position-specific. Fit the other positions locally.
+                Properties fit = coefficients != null && slot.equals(coefficients.getProperty("position", "WR"))
+                        ? coefficients : null;
+                PositionModels models = fitPosition(slot, snapHistory, useSnapShare, fit, false);
+                comparisons.put(slot, models.comparison(scheduleLoader, slot));
             }
+            FantasyWebApp.open(comparisons, dataDirectory.resolve("players.csv"), SEASON, week, position);
+            return;
         }
 
-        LinearRegressionModel regressionModel = coefficients == null
-                ? LinearRegressionModel.fit(games, extractor, trainingStart, trainingEnd, combinedModel)
-                : LinearRegressionModel.fromCoefficients(coefficients, combinedModel, false, position);
-        PredictionModel snapShareModel = null;
-        if (useSnapShare) {
-            if (coefficients == null) {
-                snapShareModel = LinearRegressionModel.fitWithSnapShare(
-                        games, extractor, trainingStart, trainingEnd, regressionModel
-                );
-            } else if (coefficients.containsKey("snaps.intercept")) {
-                snapShareModel = LinearRegressionModel.fromCoefficients(coefficients, regressionModel, true, position);
-            }
-        }
-
+        PositionModels models = fitPosition(position, snapHistory, useSnapShare, coefficients, isBacktest);
+        var games = models.games();
+        var extractor = models.extractor();
+        var combinedModel = models.combined();
+        var regressionModel = models.regression();
+        var snapShareModel = models.snaps();
         if (exportFeatures) {
             Path output = Path.of(args[1]);
             Files.createDirectories(output.toAbsolutePath().getParent());
-            RegressionFeatureExport.write(output, games, extractor, trainingStart, trainingEnd,
-                    testSeason, combinedModel, regressionModel, snapShareModel);
+            RegressionFeatureExport.write(output, games, extractor, TRAINING_START, TRAINING_END,
+                    SEASON, combinedModel, regressionModel, snapShareModel);
             System.out.println("Wrote regression features to " + output);
             return;
         }
         if (isBacktest) {
             Path output = args.length == 2 ? Path.of(args[1]) : null;
             try (CSVPrinter csv = output == null ? null : openBacktestCsv(output)) {
-                evaluateModels(evaluator, games, combinedModel, regressionModel, snapShareModel, testSeason, position, csv);
+                evaluateModels(new ModelEvaluator(extractor), games, combinedModel, regressionModel, snapShareModel, SEASON, position, csv);
             }
             if (output != null) {
                 System.out.println("Wrote backtest predictions to " + output);
@@ -125,19 +112,54 @@ public class App {
             return;
         }
 
-        PredictionModel starterModel = snapShareModel == null ? regressionModel : snapShareModel;
-        StartSit comparison = new StartSit(games, scheduleLoader, extractor, starterModel, testSeason, position);
-        if (mode.equals("ui")) {
-            StartSitWindow.open(comparison, week);
-            return;
-        }
-
+        StartSit comparison = models.comparison(scheduleLoader, position);
         var available = comparison.playersBefore(week);
         List<StartSit.Player> selected = new ArrayList<>();
         for (int i = 2; i < args.length; i++) {
             selected.add(comparison.findPlayer(available, args[i]));
         }
         System.out.print(comparison.compare(week, selected));
+    }
+
+    private static Properties loadCoefficients() throws IOException {
+        String file = System.getProperty("fantasy.coefficients");
+        if (file == null) {
+            return null;
+        }
+        var coefficients = new Properties();
+        try (var reader = Files.newBufferedReader(Path.of(file))) {
+            coefficients.load(reader);
+        }
+        return coefficients;
+    }
+
+    private static PositionModels fitPosition(String position, OffensiveSnapHistory snapHistory,
+                                              boolean useSnapShare, Properties coefficients, boolean verbose)
+            throws IOException {
+        var games = DataLoader.loadSeasons(FIRST_SEASON, SEASON, position);
+        var extractor = new FeatureExtractor(games, snapHistory);
+        var optimizer = new WeightOptimizer(new ModelEvaluator(extractor));
+        double weight = optimizer.optimize(games, TRAINING_START, TRAINING_END, verbose);
+        PredictionModel combined = new CombinedAverageModel(weight);
+        LinearRegressionModel regression = coefficients == null
+                ? LinearRegressionModel.fit(games, extractor, TRAINING_START, TRAINING_END, combined)
+                : LinearRegressionModel.fromCoefficients(coefficients, combined, false, position);
+        PredictionModel snaps = null;
+        if (useSnapShare) {
+            if (coefficients == null) {
+                snaps = LinearRegressionModel.fitWithSnapShare(games, extractor, TRAINING_START, TRAINING_END, regression);
+            } else if (coefficients.containsKey("snaps.intercept")) {
+                snaps = LinearRegressionModel.fromCoefficients(coefficients, regression, true, position);
+            }
+        }
+        return new PositionModels(games, extractor, combined, regression, snaps);
+    }
+
+    private record PositionModels(ArrayList<PlayerGameStats> games, FeatureExtractor extractor,
+                                  PredictionModel combined, PredictionModel regression, PredictionModel snaps) {
+        StartSit comparison(ScheduleLoader schedule, String position) {
+            return new StartSit(games, schedule, extractor, snaps == null ? regression : snaps, SEASON, position);
+        }
     }
 
     private static void evaluateModels(

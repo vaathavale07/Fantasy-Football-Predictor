@@ -1,12 +1,12 @@
 # Fantasy Football Predictor
 
-Compare NFL wide receivers or running backs for a fantasy lineup spot using projected weekly PPR points. The app estimates each player's score from games played before the selected week, checks the schedule for the matchup, and recommends the player with the highest projection.
+Compare NFL wide receivers, running backs, tight ends, or quarterbacks for a fantasy lineup spot using projected weekly PPR points. The app estimates each player's score from games played before the selected week, checks the schedule for the matchup, and recommends the player with the highest projection.
 
 ## Start/Sit Demo
 
 For Week 17 of the 2026 season, the model projected Ja'Marr Chase for **18.03 PPR** against Baltimore and Justin Jefferson for **16.43 PPR** against the Jets. It recommended Chase by **1.60 points**. These are model projections from the checked data snapshot.
 
-Open the desktop player picker.
+Open the browser-based player picker. The picker offers **WR, RB, TE, QB, FLEX, and SUPERFLEX**, in that order. It opens on FLEX to compare WRs, RBs, and TEs. Choose SUPERFLEX to include QBs. The command generates a standalone page at `target/fantasy-web/index.html`. If it does not open automatically, open that file in your browser. Player headshots load from NFL.com when available. To reopen the generated page without retraining, run `open target/fantasy-web/index.html` on macOS.
 
 ```bash
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App -Dexec.args=ui
@@ -86,7 +86,7 @@ mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
 python3 analysis/train_regression.py target/regression/features.csv
 ```
 
-If the predictions agree, the script writes `holdout-predictions.csv` and `coefficients.properties` to `target/regression/`. The Java app can load those coefficients for the backtest, terminal comparison, or desktop picker. This example opens the desktop picker.
+If the predictions agree, the script writes `holdout-predictions.csv` and `coefficients.properties` to `target/regression/`. The Java app can load those coefficients for the backtest, terminal comparison, or browser picker. This example opens the browser picker.
 
 ```bash
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
@@ -95,7 +95,7 @@ mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
 
 ### Running backs
 
-Use `-Dfantasy.position=RB` with the comparison, desktop picker, backtest, or feature export. Each run compares players at one position. RB projections use full PPR scoring and add recent carries to the model inputs. Defensive matchup features measure opponent points allowed to RBs.
+Use `-Dfantasy.position=RB` with the comparison, browser picker, backtest, or feature export. Terminal comparisons use one position at a time. The browser picker supports FLEX comparisons across positions. RB projections use full PPR scoring and add recent carries to the model inputs. Defensive matchup features measure opponent points allowed to RBs.
 
 ```bash
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
@@ -105,7 +105,7 @@ mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
 python3 analysis/train_regression.py target/rb/features.csv --output-dir target/rb
 ```
 
-Open the RB desktop picker.
+Open the RB browser picker.
 
 ```bash
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
@@ -115,6 +115,34 @@ mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
 On 1,359 held-out 2026 RB games, the tuned combined average had the lowest MAE (4.327 PPR points). The snap-share regression had the lowest RMSE (6.076 PPR points).
 
 To use the Python fit in Java, pass `-Dfantasy.position=RB` and `-Dfantasy.coefficients=target/rb/coefficients.properties` together.
+
+### Tight ends
+
+Use `-Dfantasy.position=TE` with the comparison, browser picker, backtest, or feature export. The app trains a separate TE model using full PPR, recent targets, and opponent PPR allowed to TEs. The snap-share variant also uses recent offensive playing time.
+
+```bash
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dfantasy.position=TE -Dexec.args=ui
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dfantasy.position=TE -Dexec.args='compare 17 "Trey McBride" "Brock Bowers"'
+```
+
+To train in Python, export TE features with `-Dfantasy.position=TE -Dexec.args="export-features target/te/features.csv"`, then run `python3 analysis/train_regression.py target/te/features.csv --output-dir target/te`.
+
+### Quarterbacks
+
+Use `-Dfantasy.position=QB` for QB-only runs. The quarterback model keeps the dataset’s existing fantasy scoring. It uses recent passing attempts, passing yards, and rushing yards along with fantasy production and opponent points allowed to QBs. The snap-share variant adds recent offensive snap share.
+
+```bash
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dfantasy.position=QB -Dexec.args=backtest
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dfantasy.position=QB -Dexec.args='compare 17 "Josh Allen" "Lamar Jackson"'
+```
+
+To train in Python, export QB features with `-Dfantasy.position=QB -Dexec.args="export-features target/qb/features.csv"`, then run `python3 analysis/train_regression.py target/qb/features.csv --output-dir target/qb`.
+
+A projection uses historical usage and matchup data. It can include backup QBs, so check the announced starter before using a recommendation.
 
 ## Motivation and Research Background
 
@@ -127,8 +155,11 @@ This research reinforced my interest in fantasy football and its social signific
 ## Roadmap
 
 - [x] Add running back projections and start/sit comparisons.
-- [ ] Expand projections and comparisons to additional positions such as TE and QB.
+- [x] Add tight end projections and start/sit comparisons.
+- [x] Add quarterback projections and start/sit comparisons.
+- [x] Add QB eligibility in SUPERFLEX comparisons.
 - [ ] Add standard (non-PPR), half-PPR, and full PPR scoring options.
-- [ ] Compare players across positions for eligible lineup slots, such as WR vs. RB at FLEX.
+- [x] Compare WRs, RBs, and TEs for a FLEX spot in the browser.
 - [x] Add Python backtest reports and scikit-learn regression training, with verified Java parity.
-- [ ] Migrate the Java Swing GUI to a modern, interactive web interface using JavaScript or TypeScript, with improved player search, comparison tools, and data visualizations.
+- [x] Move player search and start/sit comparisons to a JavaScript browser interface.
+- [ ] Bring backtest charts into the browser interface.

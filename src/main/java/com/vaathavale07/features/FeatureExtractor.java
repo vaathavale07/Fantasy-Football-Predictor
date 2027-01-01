@@ -83,6 +83,9 @@ public class FeatureExtractor {
                 opponent,
                 history.getFirst().getPosition(),
                 average(previousGames, 5, PlayerGameStats::getCarries),
+                average(previousGames, 5, PlayerGameStats::getPassingAttempts),
+                average(previousGames, 5, PlayerGameStats::getPassingYards),
+                average(previousGames, 5, PlayerGameStats::getRushingYards),
 
                 // Recent fantasy production
                 average(previousGames, 3, PlayerGameStats::getFantasyPointsPPR),

@@ -88,16 +88,7 @@ final class StartSit {
 
         List<Projection> projections = new ArrayList<>();
         for (Player player : players) {
-            var matchup = schedule.getMatchup(player.team(), season, week);
-            if (matchup.isEmpty()) {
-                String status = schedule.isByeWeek(player.team(), season, week) ? "Bye week" : "No matchup";
-                projections.add(new Projection(player, status, Double.NaN));
-                continue;
-            }
-
-            String opponent = matchup.orElseThrow().opponent();
-            double points = model.predict(extractor.extractFeatures(player.id(), season, week, opponent));
-            projections.add(new Projection(player, opponent, points));
+            projections.add(project(week, player));
         }
 
         projections.sort(Comparator.comparingDouble(Projection::rankingPoints).reversed());
@@ -139,6 +130,22 @@ final class StartSit {
         return output.toString();
     }
 
+    Projection project(int week, Player player) {
+        var matchup = schedule.getMatchup(player.team(), season, week);
+        if (matchup.isEmpty()) {
+            try {
+                String status = schedule.isByeWeek(player.team(), season, week) ? "Bye week" : "No matchup";
+                return new Projection(player, status, Double.NaN);
+            } catch (IllegalArgumentException error) {
+                return new Projection(player, "No matchup", Double.NaN);
+            }
+        }
+
+        String opponent = matchup.orElseThrow().opponent();
+        double points = model.predict(extractor.extractFeatures(player.id(), season, week, opponent));
+        return new Projection(player, opponent, points);
+    }
+
     record Player(String id, String name, String team) {
         @Override
         public String toString() {
@@ -146,7 +153,7 @@ final class StartSit {
         }
     }
 
-    private record Projection(Player player, String opponent, double points) {
+    record Projection(Player player, String opponent, double points) {
         double rankingPoints() {
             return Double.isFinite(points) ? points : Double.NEGATIVE_INFINITY;
         }

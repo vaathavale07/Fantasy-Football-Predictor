@@ -7,6 +7,9 @@ public record PlayerFeatures(
         String opponent,
         String position,
         double avgCarriesLast5,
+        double avgPassingAttemptsLast5,
+        double avgPassingYardsLast5,
+        double avgRushingYardsLast5,
 
         // Recent fantasy production
         double avgPPRLast3,

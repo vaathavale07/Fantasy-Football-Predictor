@@ -20,8 +20,25 @@ public class LinearRegressionModel implements PredictionModel {
             "avg_targets_last5", "opponent_avg_rb_ppr", "avg_carries_last5", "avg_offensive_snap_share_last5"
     );
 
+    private static final List<String> TE_INPUT_NAMES = List.of(
+            "intercept", "avg_ppr_last5", "avg_ppr_last10", "season_average_ppr",
+            "avg_targets_last5", "opponent_avg_te_ppr", "avg_offensive_snap_share_last5"
+    );
+
+    private static final List<String> QB_INPUT_NAMES = List.of(
+            "intercept", "avg_ppr_last5", "avg_ppr_last10", "season_average_ppr",
+            "avg_passing_attempts_last5", "opponent_avg_qb_ppr", "avg_passing_yards_last5",
+            "avg_rushing_yards_last5", "avg_offensive_snap_share_last5"
+    );
+
     public static List<String> inputNames(String position) {
-        return "RB".equals(position) ? RB_INPUT_NAMES : WR_INPUT_NAMES;
+        return switch (position) {
+            case "WR" -> WR_INPUT_NAMES;
+            case "RB" -> RB_INPUT_NAMES;
+            case "TE" -> TE_INPUT_NAMES;
+            case "QB" -> QB_INPUT_NAMES;
+            default -> throw new IllegalArgumentException("Unsupported regression position: " + position);
+        };
     }
 
     private final double[] coefficients;
@@ -150,12 +167,16 @@ public class LinearRegressionModel implements PredictionModel {
                 features.avgPPRLast5(),
                 features.avgPPRLast10(),
                 SEASON_AVERAGE.predict(features),
-                features.avgTargetsLast5(),
+                "QB".equals(features.position()) ? features.avgPassingAttemptsLast5() : features.avgTargetsLast5(),
                 features.opponentAvgPPRAllowed()
         };
         if ("RB".equals(features.position())) {
             standard = Arrays.copyOf(standard, standard.length + 1);
             standard[standard.length - 1] = features.avgCarriesLast5();
+        } else if ("QB".equals(features.position())) {
+            standard = Arrays.copyOf(standard, standard.length + 2);
+            standard[standard.length - 2] = features.avgPassingYardsLast5();
+            standard[standard.length - 1] = features.avgRushingYardsLast5();
         }
         if (!includeSnapShare) {
             return standard;
