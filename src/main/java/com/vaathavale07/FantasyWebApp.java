@@ -1,6 +1,7 @@
 package com.vaathavale07;
 
 import com.vaathavale07.data.ScoringFormat;
+import com.vaathavale07.evaluation.EvaluationResult;
 import org.apache.commons.csv.CSVFormat;
 
 import java.awt.Desktop;
@@ -17,7 +18,8 @@ import java.util.StringJoiner;
 final class FantasyWebApp {
     private FantasyWebApp() {}
 
-    static void open(Map<ScoringFormat, Map<String, StartSit>> positions, Path playerFile, int season, int week, String slot, ScoringFormat scoring)
+    static void open(Map<ScoringFormat, Map<String, StartSit>> positions,
+                     Map<ScoringFormat, Map<String, Map<String, EvaluationResult>>> backtests, Path playerFile, int season, int week, String slot, ScoringFormat scoring)
             throws IOException {
         var headshots = readHeadshots(playerFile);
         var weeks = new StringJoiner(",", "{", "}");
@@ -33,6 +35,8 @@ final class FantasyWebApp {
                 .replace("<link rel=\"stylesheet\" href=\"/style.css\">", "<style>" + stylesheet + "</style>")
                 .replace("<script src=\"/app.js\" defer></script>", "")
                 .replace("</body>", "<script type=\"application/json\" id=\"projections\">" + data + "</script>"
+                        + "<script type=\"application/json\" id=\"backtest-data\">" + backtestJson(backtests, season).replace("<", "\\u003c")
+                        + "</script>"
                         + "<script type=\"application/json\" id=\"defaults\">{\"week\":" + week + ",\"slot\":" + json(slot)
                         + ",\"scoring\":" + json(scoring.id()) + "}</script><script>" + new String(asset("app.js"), StandardCharsets.UTF_8) + "</script></body>");
         Path output = Path.of("target", "fantasy-web", "index.html").toAbsolutePath();
@@ -48,6 +52,34 @@ final class FantasyWebApp {
                 // The printed path can be opened manually.
             }
         }
+    }
+
+    private static String backtestJson(Map<ScoringFormat, Map<String, Map<String, EvaluationResult>>> reports,
+                                       int season) {
+        var formats = new StringJoiner(",", "{", "}");
+        reports.forEach((format, byPosition) -> {
+            var positions = new StringJoiner(",", "{", "}");
+            byPosition.forEach((position, models) -> {
+                var rows = new StringJoiner(",", "[", "]");
+                models.forEach((name, result) -> {
+                    var tiers = new StringJoiner(",", "[", "]");
+                    for (var tier : result.tiers()) {
+                        tiers.add("{\"label\":" + json(tier.projectedPprRange())
+                                + ",\"mae\":" + metric(tier.mae()) + ",\"games\":" + tier.gamesEvaluated() + "}");
+                    }
+                    rows.add("{\"name\":" + json(name) + ",\"mae\":" + metric(result.mae())
+                            + ",\"rmse\":" + metric(result.rmse()) + ",\"games\":" + result.gamesEvaluated()
+                            + ",\"skipped\":" + result.gamesSkipped() + ",\"tiers\":" + tiers + "}");
+                });
+                positions.add(json(position) + ":" + rows);
+            });
+            formats.add(json(format.id()) + ":" + positions);
+        });
+        return "{\"season\":" + season + ",\"formats\":" + formats + "}";
+    }
+
+    private static String metric(double value) {
+        return Double.isFinite(value) ? Double.toString(value) : "null";
     }
 
     private static byte[] asset(String file) throws IOException {

@@ -231,3 +231,94 @@ for (const button of document.querySelectorAll("[data-slot]")) {
 }
 renderSlot();
 loadWeek();
+
+// Backtest summaries are embedded with the projections so switching filters is offline.
+const backtest = JSON.parse(document.querySelector("#backtest-data").textContent);
+const reportPosition = document.querySelector("#backtest-position");
+const reportScoring = document.querySelector("#backtest-scoring");
+const reportMetric = document.querySelector("#backtest-metric");
+const formatNames = { standard: "Non-PPR", "half-ppr": "Half PPR", ppr: "Full PPR" };
+
+function addOption(select, value, label) {
+  const option = element("option", "", label);
+  option.value = value;
+  select.append(option);
+}
+
+for (const format of Object.keys(backtest.formats)) addOption(reportScoring, format, formatNames[format] ?? format);
+for (const position of Object.keys(backtest.formats.ppr)) {
+  addOption(reportPosition, position, position === "DST" ? "D/ST" : position);
+}
+reportPosition.value = Object.hasOwn(backtest.formats.ppr, slot) ? slot : "WR";
+reportScoring.value = defaults.scoring;
+
+function renderBacktest() {
+  const rows = backtest.formats[reportScoring.value]?.[reportPosition.value] ?? [];
+  const overall = document.querySelector("#overall-chart");
+  const tierChart = document.querySelector("#tier-chart");
+  overall.replaceChildren();
+  tierChart.replaceChildren();
+  const metric = reportMetric.value;
+  const format = formatNames[reportScoring.value];
+  document.querySelector("#backtest-summary").textContent =
+    backtest.season + " holdout · " + format + " · Lower error is better";
+  if (!rows.length) {
+    overall.textContent = "No backtest results for this selection.";
+    return;
+  }
+
+  const maximum = Math.max(1, ...rows.map(row => row[metric] ?? 0));
+  for (const row of rows) {
+    const line = element("div", "metric-row");
+    const caption = element("div", "metric-caption");
+    const value = row[metric];
+    caption.append(element("span", "", row.name),
+      element("strong", "", value === null ? "—" : value.toFixed(3)));
+    const track = element("div", "metric-track");
+    track.setAttribute("aria-hidden", "true");
+    const bar = element("div", "metric-bar");
+    bar.style.width = ((value ?? 0) / maximum * 100) + "%";
+    track.append(bar);
+    const count = row.games.toLocaleString() + " games" + (row.skipped ? " · " + row.skipped + " skipped" : "");
+    line.append(caption, track, element("span", "metric-sub", count));
+    overall.append(line);
+  }
+
+  const table = element("table", "tier-table");
+  table.setAttribute("aria-label", "Mean absolute error and games by projected scoring tier");
+  const headers = table.createTHead().insertRow();
+  for (const name of ["Model", ...rows[0].tiers.map(tier => tier.label)]) {
+    const heading = element("th", "", name);
+    heading.scope = "col";
+    headers.append(heading);
+  }
+  const maxTierMae = Math.max(1, ...rows.flatMap(row => row.tiers.map(tier => tier.mae ?? 0)));
+  const body = table.createTBody();
+  for (const row of rows) {
+    const line = body.insertRow();
+    const model = element("th", "", row.name);
+    model.scope = "row";
+    line.append(model);
+    for (const tier of row.tiers) {
+      const cell = line.insertCell();
+      if (tier.mae !== null) cell.style.backgroundColor = "rgba(67, 161, 116, " + (0.12 + 0.55 * tier.mae / maxTierMae) + ")";
+      cell.append(element("strong", "", tier.mae === null ? "—" : tier.mae.toFixed(2)),
+        element("small", "", "n=" + tier.games.toLocaleString()));
+    }
+  }
+  tierChart.append(table);
+}
+
+for (const filter of [reportPosition, reportScoring, reportMetric]) filter.addEventListener("change", renderBacktest);
+for (const button of document.querySelectorAll("[data-view]")) {
+  button.addEventListener("click", () => {
+    const showBacktest = button.dataset.view === "backtest";
+    document.querySelector("#lineup").hidden = showBacktest;
+    document.querySelector("#lineup-footnote").hidden = showBacktest;
+    document.querySelector("#backtest").hidden = !showBacktest;
+    for (const choice of document.querySelectorAll("[data-view]")) {
+      choice.setAttribute("aria-pressed", String(choice === button));
+    }
+    if (showBacktest) renderBacktest();
+  });
+}

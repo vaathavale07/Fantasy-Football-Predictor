@@ -16,7 +16,11 @@
     </div>
   </header>
   <main class="shell">
-    <section class="lineup" aria-labelledby="lineup-title">
+    <nav class="views" aria-label="View">
+      <button type="button" data-view="lineup" aria-pressed="true" aria-controls="lineup">Start / Sit</button>
+      <button type="button" data-view="backtest" aria-pressed="false" aria-controls="backtest">Backtest</button>
+    </nav>
+    <section id="lineup" class="lineup" aria-labelledby="lineup-title">
       <div class="lineup-header">
         <h2 id="lineup-title">Start / Sit</h2>
         <div class="lineup-controls">
@@ -45,7 +49,34 @@
       <div class="status" id="load-status" role="status"></div>
       <section id="result" class="result" aria-live="polite" hidden></section>
     </section>
-    <p class="footnote">Teams reflect the latest recorded game before the selected week. Check current roster and injury reports before setting your lineup.</p>
+    <section id="backtest" class="lineup" aria-labelledby="backtest-title" hidden>
+      <div class="lineup-header">
+        <h2 id="backtest-title">Model accuracy</h2>
+        <div class="lineup-controls">
+          <label class="week-control">Position <select id="backtest-position"></select></label>
+          <label class="week-control">Scoring <select id="backtest-scoring"></select></label>
+          <label class="week-control">Metric
+            <select id="backtest-metric">
+              <option value="mae">MAE</option>
+              <option value="rmse">RMSE</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <p id="backtest-summary" class="slot-help" aria-live="polite"></p>
+      <div class="backtest-grid">
+        <section class="chart-panel" aria-labelledby="overall-title">
+          <h3 id="overall-title">Overall error</h3>
+          <div id="overall-chart"></div>
+        </section>
+        <section class="chart-panel" aria-labelledby="tiers-title">
+          <h3 id="tiers-title">MAE by projected scoring tier</h3>
+          <div id="tier-chart"></div>
+          <p class="chart-note">Tiers use the combined-average projection so every model uses the same bins. Counts show games evaluated.</p>
+        </section>
+      </div>
+    </section>
+    <p id="lineup-footnote" class="footnote">Teams reflect the latest recorded game before the selected week. Check current roster and injury reports before setting your lineup.</p>
   </main>
 </body>
 </html>

@@ -82,9 +82,11 @@ public class App {
 
         if (mode.equals("ui")) {
             var comparisons = new EnumMap<ScoringFormat, Map<String, StartSit>>(ScoringFormat.class);
+            var backtests = new EnumMap<ScoringFormat, Map<String, Map<String, EvaluationResult>>>(ScoringFormat.class);
             var sharedSpecialTeams = new LinkedHashMap<String, PositionModels>();
             for (ScoringFormat format : ScoringFormat.values()) {
                 var byPosition = new LinkedHashMap<String, StartSit>();
+                var reports = new LinkedHashMap<String, Map<String, EvaluationResult>>();
                 System.out.println("Preparing " + format.label() + " projections");
                 for (String slot : POSITIONS) {
                     Properties fit = coefficients != null
@@ -100,10 +102,12 @@ public class App {
                         }
                     }
                     byPosition.put(slot, models.comparison(scheduleLoader, slot, format));
+                    reports.put(slot, backtest(models));
                 }
                 comparisons.put(format, byPosition);
+                backtests.put(format, reports);
             }
-            FantasyWebApp.open(comparisons, dataDirectory.resolve("players.csv"), SEASON, week, position, scoring);
+            FantasyWebApp.open(comparisons, backtests, dataDirectory.resolve("players.csv"), SEASON, week, position, scoring);
             return;
         }
 
@@ -185,6 +189,27 @@ public class App {
         }
     }
 
+    private static Map<String, PredictionModel> evaluationModels(
+            PredictionModel combined, PredictionModel regression, PredictionModel snaps) {
+        var models = new LinkedHashMap<String, PredictionModel>();
+        models.put("Moving Average", new MovingAverageModel());
+        models.put("Season Average", new SeasonAverageModel());
+        models.put("Combined Average", combined);
+        models.put("Linear Regression", regression);
+        if (snaps != null) {
+            models.put("Regression + Snaps", snaps);
+        }
+        return models;
+    }
+
+    private static Map<String, EvaluationResult> backtest(PositionModels models) {
+        var evaluator = new ModelEvaluator(models.extractor());
+        var results = new LinkedHashMap<String, EvaluationResult>();
+        evaluationModels(models.combined(), models.regression(), models.snaps()).forEach((name, model) ->
+                results.put(name, evaluator.evaluate(model, models.games(), SEASON, SEASON, models.combined())));
+        return results;
+    }
+
     private static void evaluateModels(
             ModelEvaluator evaluator,
             ArrayList<PlayerGameStats> games,
@@ -195,40 +220,31 @@ public class App {
             String position,
             ScoringFormat scoring, CSVPrinter csv) throws IOException {
 
-        List<String> names = new ArrayList<>(List.of(
-                "Moving Average", "Season Average", "Combined Average", "Linear Regression"
-        ));
-        List<PredictionModel> models = new ArrayList<>(List.of(
-                new MovingAverageModel(), new SeasonAverageModel(), combinedModel, regressionModel
-        ));
-        if (snapShareModel != null) {
-            names.add("Regression + Snaps");
-            models.add(snapShareModel);
-        }
-        EvaluationResult[] results = new EvaluationResult[models.size()];
+        var models = evaluationModels(combinedModel, regressionModel, snapShareModel);
+        var results = new LinkedHashMap<String, EvaluationResult>();
 
         System.out.printf("%n--- Held-out %s Model Evaluation (%d, %s) ---%n", position, testSeason, scoring.label());
         System.out.printf("%-20s %8s %8s %8s %8s%n",
                 "Model", "MAE", "RMSE", "Games", "Skipped");
 
-        for (int i = 0; i < models.size(); i++) {
+        for (var entry : models.entrySet()) {
             List<ModelEvaluator.GamePrediction> predictions = new ArrayList<>();
             EvaluationResult result = evaluator.evaluate(
-                    models.get(i), games, testSeason, testSeason, combinedModel,
+                    entry.getValue(), games, testSeason, testSeason, combinedModel,
                     csv == null ? null : predictions::add
             );
             if (csv != null) {
                 for (ModelEvaluator.GamePrediction prediction : predictions) {
                     PlayerGameStats game = prediction.game();
                     csv.printRecord(game.getSeason(), game.getWeek(), game.getPlayerId(), game.getPlayerName(),
-                            game.getPosition(), game.getTeam(), game.getOpponent(), names.get(i),
+                            game.getPosition(), game.getTeam(), game.getOpponent(), entry.getKey(),
                             game.getFantasyPoints(), prediction.predictedPpr(), prediction.tierReferencePpr(), scoring.id());
                 }
             }
-            results[i] = result;
+            results.put(entry.getKey(), result);
 
             System.out.printf("%-20s %8.3f %8.3f %8d %8d%n",
-                    names.get(i), result.mae(), result.rmse(),
+                    entry.getKey(), result.mae(), result.rmse(),
                     result.gamesEvaluated(), result.gamesSkipped());
         }
 
@@ -236,14 +252,14 @@ public class App {
         System.out.printf("%-20s %-14s %8s %8s%n",
                 "Model", "Projected PPR", "MAE", "Games");
 
-        for (int i = 0; i < models.size(); i++) {
-            for (EvaluationResult.TierResult tier : results[i].tiers()) {
+        for (var entry : results.entrySet()) {
+            for (EvaluationResult.TierResult tier : entry.getValue().tiers()) {
                 String mae = tier.gamesEvaluated() == 0
                         ? "-"
                         : String.format("%.3f", tier.mae());
 
                 System.out.printf("%-20s %-14s %8s %8d%n",
-                        names.get(i), tier.projectedPprRange(), mae, tier.gamesEvaluated());
+                        entry.getKey(), tier.projectedPprRange(), mae, tier.gamesEvaluated());
             }
         }
     }

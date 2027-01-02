@@ -21,6 +21,10 @@ mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
 
 The player list comes from recorded games before the selected week. If a receiver has changed teams since their latest recorded game, the terminal accepts a team override such as `"Ja'Marr Chase@CIN"`. Check current roster and injury news before setting a lineup.
 
+## Browser backtest
+
+Open **Backtest** in the same browser page to compare model accuracy on the 2026 holdout. Select a position and scoring format. The overall chart can show MAE or RMSE, and the scoring-tier chart shows MAE and game counts. Lower error is better. The generated page bundles these results for offline use.
+
 ## Setup
 
 Requires Java 25 and Maven 3.9 or later. Put the data in `data/raw/` before running the app. These CSVs are ignored by Git.
@@ -197,4 +201,7 @@ This research reinforced my interest in fantasy football and its social signific
 - [x] Compare WRs, RBs, and TEs for a FLEX spot in the browser.
 - [x] Add Python backtest reports and scikit-learn regression training, with verified Java parity.
 - [x] Move player search and start/sit comparisons to a JavaScript browser interface.
-- [ ] Bring backtest charts into the browser interface.
+- [x] Add a Backtest tab with model accuracy charts by position, scoring format, and projected scoring tier.
+- [ ] Evaluate pregame weather features for outdoor games and exclude outside weather when the stadium roof is closed.
+- [ ] Polish the design of the UI.
+- [ ] Launch a public link to the browser app so anyone can use it without Java or Maven.
