@@ -30,7 +30,8 @@ import java.util.Locale;
 import java.util.Properties;
 
 public class App {
-    private static final List<String> POSITIONS = List.of("WR", "RB", "TE", "QB");
+    private static final List<String> POSITIONS = List.of("WR", "RB", "TE", "QB", "K", "DST");
+    private static final List<String> SPECIAL_TEAMS = List.of("K", "DST");
     private static final int FIRST_SEASON = 2020;
     private static final int TRAINING_START = 2021;
     private static final int TRAINING_END = 2025;
@@ -66,8 +67,9 @@ public class App {
         }
 
         String position = System.getProperty("fantasy.position", mode.equals("ui") ? "FLEX" : "WR").toUpperCase(Locale.ROOT);
+        if (position.equals("D/ST")) position = "DST";
         if (!POSITIONS.contains(position) && !(mode.equals("ui") && List.of("FLEX", "SUPERFLEX").contains(position))) {
-            throw new IllegalArgumentException("Choose WR, RB, TE, or QB with -Dfantasy.position.");
+            throw new IllegalArgumentException("Choose WR, RB, TE, QB, K, or DST with -Dfantasy.position.");
         }
         ScoringFormat scoring = ScoringFormat.parse(System.getProperty("fantasy.scoring", "ppr"));
         Path dataDirectory = Path.of("data", "raw");
@@ -80,6 +82,7 @@ public class App {
 
         if (mode.equals("ui")) {
             var comparisons = new EnumMap<ScoringFormat, Map<String, StartSit>>(ScoringFormat.class);
+            var sharedSpecialTeams = new LinkedHashMap<String, PositionModels>();
             for (ScoringFormat format : ScoringFormat.values()) {
                 var byPosition = new LinkedHashMap<String, StartSit>();
                 System.out.println("Preparing " + format.label() + " projections");
@@ -88,7 +91,14 @@ public class App {
                             && slot.equals(coefficients.getProperty("position", "WR"))
                             && format.id().equals(coefficients.getProperty("scoring", "ppr"))
                             ? coefficients : null;
-                    PositionModels models = fitPosition(slot, snapHistory, useSnapShare, fit, false, format);
+                    boolean shared = SPECIAL_TEAMS.contains(slot) && fit == null;
+                    PositionModels models = shared ? sharedSpecialTeams.get(slot) : null;
+                    if (models == null) {
+                        models = fitPosition(slot, snapHistory, useSnapShare, fit, false, format);
+                        if (shared) {
+                            sharedSpecialTeams.put(slot, models);
+                        }
+                    }
                     byPosition.put(slot, models.comparison(scheduleLoader, slot, format));
                 }
                 comparisons.put(format, byPosition);
@@ -158,7 +168,7 @@ public class App {
                 ? LinearRegressionModel.fit(games, extractor, TRAINING_START, TRAINING_END, combined)
                 : LinearRegressionModel.fromCoefficients(coefficients, combined, false, position);
         PredictionModel snaps = null;
-        if (useSnapShare) {
+        if (useSnapShare && !SPECIAL_TEAMS.contains(position)) {
             if (coefficients == null) {
                 snaps = LinearRegressionModel.fitWithSnapShare(games, extractor, TRAINING_START, TRAINING_END, regression);
             } else if (coefficients.containsKey("snaps.intercept")) {

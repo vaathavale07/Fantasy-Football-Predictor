@@ -37,6 +37,9 @@ public class LinearRegressionModel implements PredictionModel {
             case "RB" -> RB_INPUT_NAMES;
             case "TE" -> TE_INPUT_NAMES;
             case "QB" -> QB_INPUT_NAMES;
+            case "K", "DST" -> List.of("intercept", "avg_ppr_last5", "avg_ppr_last10",
+                    "season_average_ppr", "opponent_avg_" + position.toLowerCase(java.util.Locale.ROOT)
+                            + "_points", "avg_offensive_snap_share_last5");
             default -> throw new IllegalArgumentException("Unsupported regression position: " + position);
         };
     }
@@ -170,7 +173,11 @@ public class LinearRegressionModel implements PredictionModel {
                 "QB".equals(features.position()) ? features.avgPassingAttemptsLast5() : features.avgTargetsLast5(),
                 features.opponentAvgPPRAllowed()
         };
-        if ("RB".equals(features.position())) {
+        if (List.of("K", "DST").contains(features.position())) {
+            // Special-teams models use scoring history and matchup rather than receiving workload.
+            standard[4] = standard[5];
+            standard = Arrays.copyOf(standard, standard.length - 1);
+        } else if ("RB".equals(features.position())) {
             standard = Arrays.copyOf(standard, standard.length + 1);
             standard[standard.length - 1] = features.avgCarriesLast5();
         } else if ("QB".equals(features.position())) {

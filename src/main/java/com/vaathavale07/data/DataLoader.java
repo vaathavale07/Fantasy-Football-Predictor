@@ -58,7 +58,8 @@ public class DataLoader {
                         parseDouble(row.get("target_share")),
                         Integer.parseInt(row.get("receiving_air_yards")),
                         Integer.parseInt(row.get("receiving_yards_after_catch")),
-                        scoring.points(Double.parseDouble(row.get("fantasy_points_ppr")), receptions),
+                        "K".equals(position) ? SpecialTeamsScores.kicker(row)
+                                : scoring.points(Double.parseDouble(row.get("fantasy_points_ppr")), receptions),
                         Integer.parseInt(row.get("carries")),
                         position.equals("QB") ? Integer.parseInt(row.get("attempts")) : 0,
                         position.equals("QB") ? Integer.parseInt(row.get("passing_yards")) : 0,
@@ -92,7 +93,9 @@ public class DataLoader {
                     "data/raw/player_stats_" + year + ".csv"
             );
 
-            ArrayList<PlayerGameStats> seasonGames = loadFile(filePath, position, scoring);
+            ArrayList<PlayerGameStats> seasonGames = "DST".equals(position)
+                    ? SpecialTeamsScores.defenseGames(filePath, Path.of("data/raw/schedules.csv"), year)
+                    : loadFile(filePath, position, scoring);
 
             allGames.addAll(seasonGames);
 

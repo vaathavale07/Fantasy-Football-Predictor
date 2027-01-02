@@ -63,7 +63,8 @@ final class StartSit {
         }
 
         var exactMatches = available.stream()
-                .filter(player -> PlayerSearch.exactName(player.name(), query))
+                .filter(player -> PlayerSearch.exactName(player.name(), query)
+                        || ("DST".equals(position) && player.team().equalsIgnoreCase(query)))
                 .toList();
         var matches = exactMatches.isEmpty() ? PlayerSearch.matching(available, query) : exactMatches;
         if (matches.isEmpty()) {

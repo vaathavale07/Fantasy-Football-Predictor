@@ -6,6 +6,8 @@ const slots = {
   RB: "Compare two running backs.",
   TE: "Compare two tight ends.",
   QB: "Compare two quarterbacks.",
+  K: "Compare two kickers. Kicker scoring is the same in every PPR format.",
+  DST: "Compare two team defenses. D/ST scoring is the same in every PPR format.",
   SUPERFLEX: "Compare quarterbacks, wide receivers, running backs, or tight ends.",
 };
 const weeks = JSON.parse(document.querySelector("#projections").textContent);
@@ -32,6 +34,7 @@ function normalize(name) {
 }
 
 function matchScore(player, input) {
+  if (player.position === "DST" && normalize(input) === player.team.toLowerCase()) return 5;
   const query = normalize(input);
   const name = normalize(player.name);
   const compactName = name.replaceAll(" ", "");
@@ -54,7 +57,7 @@ function playerCard(player) {
     image.src = player.headshot;
   }
   const info = element("div");
-  info.append(element("strong", "", player.name), element("small", "", player.position + " · " + player.team));
+  info.append(element("strong", "", player.name), element("small", "", (player.position === "DST" ? "D/ST" : player.position) + " · " + player.team));
   card.append(avatar, info);
   return card;
 }
@@ -90,7 +93,7 @@ function createPicker(index) {
 const pickers = [createPicker(0), createPicker(1)];
 
 function eligible(player) {
-  return slot === "SUPERFLEX"
+  return (slot === "SUPERFLEX" && ["QB", "WR", "RB", "TE"].includes(player.position))
     || (slot === "FLEX" ? ["WR", "RB", "TE"].includes(player.position) : player.position === slot);
 }
 

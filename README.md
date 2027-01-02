@@ -1,12 +1,12 @@
 # Fantasy Football Predictor
 
-Compare NFL wide receivers, running backs, tight ends, or quarterbacks for a fantasy lineup spot using projected weekly fantasy points. The app estimates each player's score from games played before the selected week, checks the schedule for the matchup, and recommends the player with the highest projection.
+Compare NFL wide receivers, running backs, tight ends, quarterbacks, kickers, and team defenses for a fantasy lineup spot using projected weekly fantasy points. The app estimates each player's score from games played before the selected week, checks the schedule for the matchup, and recommends the player with the highest projection.
 
 ## Start/Sit Demo
 
 For Week 17 of the 2026 season, the model projected Ja'Marr Chase for **18.03 PPR** against Baltimore and Justin Jefferson for **16.43 PPR** against the Jets. It recommended Chase by **1.60 points**. These are model projections from the checked data snapshot.
 
-Open the browser-based player picker. The picker offers **WR, RB, TE, QB, FLEX, and SUPERFLEX**, in that order. Choose **Non-PPR**, **Half PPR**, or **Full PPR** in the scoring menu. It opens on FLEX to compare WRs, RBs, and TEs. Choose SUPERFLEX to include QBs. The command generates a standalone page at `target/fantasy-web/index.html`. If it does not open automatically, open that file in your browser. Player headshots load from NFL.com when available. To reopen the generated page without retraining, run `open target/fantasy-web/index.html` on macOS.
+Open the browser-based player picker. The picker offers **WR, RB, TE, QB, FLEX, SUPERFLEX, K, and D/ST**, in that order. Choose **Non-PPR**, **Half PPR**, or **Full PPR** in the scoring menu. It opens on FLEX to compare WRs, RBs, and TEs. Choose SUPERFLEX to include QBs. The command generates a standalone page at `target/fantasy-web/index.html`. If it does not open automatically, open that file in your browser. Player headshots load from NFL.com when available. To reopen the generated page without retraining, run `open target/fantasy-web/index.html` on macOS.
 
 ```bash
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App -Dexec.args=ui
@@ -158,6 +158,26 @@ To train in Python, export QB features with `-Dfantasy.position=QB -Dexec.args="
 
 A projection uses historical usage and matchup data. It can include backup QBs, so check the announced starter before using a recommendation.
 
+### Kickers and team defense
+
+Use **K** or **D/ST** in the browser picker. For terminal comparisons, pass `-Dfantasy.position=K` or `-Dfantasy.position=DST`. Search for a defense by team name or abbreviation. Each slot has a separate regression trained on recent scoring and opponent history.
+
+| Slot | Scoring preset |
+| --- | --- |
+| K | 1 per made extra point. Made field goals score 3 from under 40 yards, 4 from 40–49, and 5 from 50+. Misses have no penalty. |
+| D/ST | 1 per sack, 2 per interception, opponent fumble recovery, safety, or blocked kick, and 6 per defensive or special-teams touchdown. |
+
+The D/ST model adds a points-allowed adjustment based on the opponent's final score. The tiers are 0 points allowed = +10, 1–6 = +7, 7–13 = +4, 14–20 = +1, 21–27 = 0, 28–34 = −1, and 35+ = −4. Using the final score means this preset also counts points scored against the team's offense. Match these rules to your league before using the projections.
+
+On the 2026 holdout, kicker regression had **3.657 MAE** across 483 games, and D/ST regression had **3.929 MAE** across 478 games. Both beat their tuned moving/season-average baseline.
+
+K and D/ST scores are the same in all three PPR formats. Use their dedicated slots for comparisons. The models use the existing player statistics and schedule data.
+
+```bash
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dfantasy.position=DST -Dexec.args='compare 17 DEN SEA'
+```
+
 ## Motivation and Research Background
 
 Fantasy football is more than a competitive game; it provides a shared activity that helps people maintain friendships and stay connected, even when they are geographically separated.
@@ -173,7 +193,7 @@ This research reinforced my interest in fantasy football and its social signific
 - [x] Add quarterback projections and start/sit comparisons.
 - [x] Add QB eligibility in SUPERFLEX comparisons.
 - [x] Add standard (non-PPR), half-PPR, and full PPR scoring options.
-- [ ] Add kicker (K) and team defense/special teams (D/ST) projections and comparisons.
+- [x] Add kicker (K) and team defense/special teams (D/ST) projections and comparisons.
 - [x] Compare WRs, RBs, and TEs for a FLEX spot in the browser.
 - [x] Add Python backtest reports and scikit-learn regression training, with verified Java parity.
 - [x] Move player search and start/sit comparisons to a JavaScript browser interface.

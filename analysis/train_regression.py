@@ -29,6 +29,10 @@ def feature_sets(frame):
         standard = [*STANDARD_INPUTS[:3], "avg_passing_attempts_last5", "opponent_avg_qb_ppr",
                     "avg_passing_yards_last5", "avg_rushing_yards_last5"]
         return "QB", standard, [*standard, "avg_offensive_snap_share_last5"]
+    if positions in (["K"], ["DST"]):
+        position = positions[0]
+        standard = [*STANDARD_INPUTS[:3], f"opponent_avg_{position.lower()}_points"]
+        return position, standard, [*standard, "avg_offensive_snap_share_last5"]
     raise ValueError("Expected a feature export for exactly one supported position.")
 
 
