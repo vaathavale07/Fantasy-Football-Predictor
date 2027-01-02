@@ -2,6 +2,7 @@ package com.vaathavale07;
 
 import com.vaathavale07.data.PlayerGameStats;
 import com.vaathavale07.data.ScheduleLoader;
+import com.vaathavale07.data.ScoringFormat;
 import com.vaathavale07.features.FeatureExtractor;
 import com.vaathavale07.models.PredictionModel;
 
@@ -19,15 +20,17 @@ final class StartSit {
     private final PredictionModel model;
     private final int season;
     private final String position;
+    private final ScoringFormat scoring;
 
     StartSit(List<PlayerGameStats> games, ScheduleLoader schedule,
-             FeatureExtractor extractor, PredictionModel model, int season, String position) {
+             FeatureExtractor extractor, PredictionModel model, int season, String position, ScoringFormat scoring) {
         this.games = games;
         this.schedule = schedule;
         this.extractor = extractor;
         this.model = model;
         this.season = season;
         this.position = position;
+        this.scoring = scoring;
     }
 
     List<Player> playersBefore(int week) {
@@ -93,9 +96,9 @@ final class StartSit {
 
         projections.sort(Comparator.comparingDouble(Projection::rankingPoints).reversed());
         StringBuilder output = new StringBuilder();
-        output.append(String.format(Locale.ROOT, "%d Week %d %s Start/Sit%n%n", season, week, position));
+        output.append(String.format(Locale.ROOT, "%d Week %d %s Start/Sit (%s)%n%n", season, week, position, scoring.label()));
         output.append(String.format(Locale.ROOT, "%-26s %-13s %12s%n",
-                "Player", "Opponent", "Projected PPR"));
+                "Player", "Opponent", "Projected points"));
         for (Projection projection : projections) {
             String points = Double.isFinite(projection.points())
                     ? String.format(Locale.ROOT, "%.2f", projection.points())
@@ -122,7 +125,7 @@ final class StartSit {
         } else if (Math.round(margin * 100) == 0) {
             output.append("\nNo clear pick. The top projections are essentially tied.\n");
         } else {
-            output.append(String.format(Locale.ROOT, "%nStart %s by %.2f projected PPR.%n",
+            output.append(String.format(Locale.ROOT, "%nStart %s by %.2f projected points.%n",
                     best.player().name(), margin));
         }
 

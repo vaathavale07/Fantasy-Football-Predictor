@@ -29,34 +29,34 @@ public class PlayerGameStats {
     private final int yardsAfterCatch;
 
     // Fantasy scoring
-    private final double fantasyPointsPPR;
+    private final double fantasyPoints;
 
     public PlayerGameStats(
             String playerId, String playerName, String position,
             int season, int week, String team, String opponent,
             int targets, int receptions, int receivingYards,
             int receivingTouchdowns, double targetShare,
-            int airYards, int yardsAfterCatch, double fantasyPointsPPR) {
+            int airYards, int yardsAfterCatch, double fantasyPoints) {
         this(playerId, playerName, position, season, week, team, opponent, targets,
                 receptions, receivingYards, receivingTouchdowns, targetShare, airYards,
-                yardsAfterCatch, fantasyPointsPPR, 0);
+                yardsAfterCatch, fantasyPoints, 0);
     }
 
     public PlayerGameStats(
             String playerId, String playerName, String position,
             int season, int week, String team, String opponent,
             int targets, int receptions, int receivingYards, int receivingTouchdowns,
-            double targetShare, int airYards, int yardsAfterCatch, double fantasyPointsPPR, int carries) {
+            double targetShare, int airYards, int yardsAfterCatch, double fantasyPoints, int carries) {
         this(playerId, playerName, position, season, week, team, opponent, targets,
                 receptions, receivingYards, receivingTouchdowns, targetShare, airYards,
-                yardsAfterCatch, fantasyPointsPPR, carries, 0, 0, 0);
+                yardsAfterCatch, fantasyPoints, carries, 0, 0, 0);
     }
 
     public PlayerGameStats(
             String playerId, String playerName, String position,
             int season, int week, String team, String opponent,
             int targets, int receptions, int receivingYards, int receivingTouchdowns,
-            double targetShare, int airYards, int yardsAfterCatch, double fantasyPointsPPR,
+            double targetShare, int airYards, int yardsAfterCatch, double fantasyPoints,
             int carries, int passingAttempts, int passingYards, int rushingYards) {
 
         this.playerId = playerId;
@@ -81,7 +81,7 @@ public class PlayerGameStats {
         this.airYards = airYards;
         this.yardsAfterCatch = yardsAfterCatch;
 
-        this.fantasyPointsPPR = fantasyPointsPPR;
+        this.fantasyPoints = fantasyPoints;
     }
 
     public String getPlayerId() {
@@ -156,8 +156,8 @@ public class PlayerGameStats {
         return yardsAfterCatch;
     }
 
-    public double getFantasyPointsPPR() {
-        return fantasyPointsPPR;
+    public double getFantasyPoints() {
+        return fantasyPoints;
     }
 
 }

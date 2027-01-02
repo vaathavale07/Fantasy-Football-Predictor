@@ -1,5 +1,6 @@
 package com.vaathavale07;
 
+import com.vaathavale07.data.ScoringFormat;
 import org.apache.commons.csv.CSVFormat;
 
 import java.awt.Desktop;
@@ -16,7 +17,7 @@ import java.util.StringJoiner;
 final class FantasyWebApp {
     private FantasyWebApp() {}
 
-    static void open(Map<String, StartSit> positions, Path playerFile, int season, int week, String slot)
+    static void open(Map<ScoringFormat, Map<String, StartSit>> positions, Path playerFile, int season, int week, String slot, ScoringFormat scoring)
             throws IOException {
         var headshots = readHeadshots(playerFile);
         var weeks = new StringJoiner(",", "{", "}");
@@ -33,7 +34,7 @@ final class FantasyWebApp {
                 .replace("<script src=\"/app.js\" defer></script>", "")
                 .replace("</body>", "<script type=\"application/json\" id=\"projections\">" + data + "</script>"
                         + "<script type=\"application/json\" id=\"defaults\">{\"week\":" + week + ",\"slot\":" + json(slot)
-                        + "}</script><script>" + new String(asset("app.js"), StandardCharsets.UTF_8) + "</script></body>");
+                        + ",\"scoring\":" + json(scoring.id()) + "}</script><script>" + new String(asset("app.js"), StandardCharsets.UTF_8) + "</script></body>");
         Path output = Path.of("target", "fantasy-web", "index.html").toAbsolutePath();
         Files.createDirectories(output.getParent());
         Files.writeString(output, markup);
@@ -58,12 +59,18 @@ final class FantasyWebApp {
         }
     }
 
-    private static String projectWeek(Map<String, StartSit> positions, Map<String, String> headshots,
+    private static String projectWeek(Map<ScoringFormat, Map<String, StartSit>> positions, Map<String, String> headshots,
                                       int season, int week) {
         var players = new StringJoiner(",", "[", "]");
-        for (var entry : positions.entrySet()) {
+        for (var entry : positions.get(ScoringFormat.PPR).entrySet()) {
             for (var player : entry.getValue().playersBefore(week)) {
                 var projection = entry.getValue().project(week, player);
+                var scores = new StringJoiner(",", "{", "}");
+                for (var format : ScoringFormat.values()) {
+                    double points = format == ScoringFormat.PPR ? projection.points()
+                            : positions.get(format).get(entry.getKey()).project(week, player).points();
+                    scores.add(json(format.id()) + ":" + (Double.isFinite(points) ? points : "null"));
+                }
                 var record = new StringJoiner(",", "{", "}");
                 record.add("\"id\":" + json(player.id()))
                         .add("\"name\":" + json(player.name()))
@@ -71,7 +78,7 @@ final class FantasyWebApp {
                         .add("\"position\":" + json(entry.getKey()))
                         .add("\"opponent\":" + json(projection.opponent()))
                         .add("\"headshot\":" + json(headshots.getOrDefault(player.id(), "")))
-                        .add("\"points\":" + (Double.isFinite(projection.points()) ? projection.points() : "null"));
+                        .add("\"scores\":" + scores);
                 players.add(record.toString());
             }
         }

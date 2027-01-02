@@ -113,7 +113,7 @@ public class LinearRegressionModel implements PredictionModel {
 
         for (PlayerGameStats game : games) {
             if (game.getSeason() < startSeason || game.getSeason() > endSeason
-                    || !Double.isFinite(game.getFantasyPointsPPR())) {
+                    || !Double.isFinite(game.getFantasyPoints())) {
                 continue;
             }
 
@@ -122,7 +122,7 @@ public class LinearRegressionModel implements PredictionModel {
             );
             double[] inputs = inputsFor(features, includeSnapShare);
             if (allFinite(inputs)) {
-                addTrainingRow(upper, transformedTargets, inputs, game.getFantasyPointsPPR());
+                addTrainingRow(upper, transformedTargets, inputs, game.getFantasyPoints());
                 trainingRows++;
             }
         }

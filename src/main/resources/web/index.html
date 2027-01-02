@@ -12,14 +12,23 @@
     <div class="hero shell">
       <div class="brand"><span class="brand-mark" aria-hidden="true">F</span> Fantasy Football Predictor</div>
       <h1>Who should<br>you start?</h1>
-      <p>Compare weekly NFL fantasy projections in full PPR.</p>
+      <p>Compare weekly NFL fantasy projections in your league’s scoring format.</p>
     </div>
   </header>
   <main class="shell">
     <section class="lineup" aria-labelledby="lineup-title">
       <div class="lineup-header">
         <h2 id="lineup-title">Start / Sit</h2>
-        <label class="week-control" for="week"><span>Week</span><select id="week"></select></label>
+        <div class="lineup-controls">
+          <label class="week-control" for="scoring"><span>Scoring</span>
+            <select id="scoring">
+              <option value="standard">Non-PPR</option>
+              <option value="half-ppr">Half PPR</option>
+              <option value="ppr" selected>Full PPR</option>
+            </select>
+          </label>
+          <label class="week-control" for="week"><span>Week</span><select id="week"></select></label>
+        </div>
       </div>
       <div class="slots" role="group" aria-label="Lineup position">
         <button type="button" data-slot="WR" aria-pressed="false">WR</button>

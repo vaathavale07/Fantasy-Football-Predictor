@@ -19,7 +19,11 @@ public class DataLoader {
     // Load regular-season statistics from a single CSV file
     public static ArrayList<PlayerGameStats> loadFile(Path filePath, String position)
             throws IOException {
+        return loadFile(filePath, position, ScoringFormat.PPR);
+    }
 
+    private static ArrayList<PlayerGameStats> loadFile(Path filePath, String position, ScoringFormat scoring)
+            throws IOException {
         ArrayList<PlayerGameStats> games = new ArrayList<>();
 
         CSVFormat format = CSVFormat.DEFAULT.builder()
@@ -38,6 +42,7 @@ public class DataLoader {
                     continue;
                 }
 
+                int receptions = Integer.parseInt(row.get("receptions"));
                 PlayerGameStats game = new PlayerGameStats(
                         row.get("player_id"),
                         row.get("player_display_name"),
@@ -47,13 +52,13 @@ public class DataLoader {
                         row.get("team"),
                         row.get("opponent_team"),
                         Integer.parseInt(row.get("targets")),
-                        Integer.parseInt(row.get("receptions")),
+                        receptions,
                         Integer.parseInt(row.get("receiving_yards")),
                         Integer.parseInt(row.get("receiving_tds")),
                         parseDouble(row.get("target_share")),
                         Integer.parseInt(row.get("receiving_air_yards")),
                         Integer.parseInt(row.get("receiving_yards_after_catch")),
-                        Double.parseDouble(row.get("fantasy_points_ppr")),
+                        scoring.points(Double.parseDouble(row.get("fantasy_points_ppr")), receptions),
                         Integer.parseInt(row.get("carries")),
                         position.equals("QB") ? Integer.parseInt(row.get("attempts")) : 0,
                         position.equals("QB") ? Integer.parseInt(row.get("passing_yards")) : 0,
@@ -74,7 +79,11 @@ public class DataLoader {
     // Load statistics across multiple seasons
     public static ArrayList<PlayerGameStats> loadSeasons(
             int startYear, int endYear, String position) throws IOException {
+        return loadSeasons(startYear, endYear, position, ScoringFormat.PPR);
+    }
 
+    public static ArrayList<PlayerGameStats> loadSeasons(
+            int startYear, int endYear, String position, ScoringFormat scoring) throws IOException {
         ArrayList<PlayerGameStats> allGames = new ArrayList<>();
 
         for (int year = startYear; year <= endYear; year++) {
@@ -83,7 +92,7 @@ public class DataLoader {
                     "data/raw/player_stats_" + year + ".csv"
             );
 
-            ArrayList<PlayerGameStats> seasonGames = loadFile(filePath, position);
+            ArrayList<PlayerGameStats> seasonGames = loadFile(filePath, position, scoring);
 
             allGames.addAll(seasonGames);
 

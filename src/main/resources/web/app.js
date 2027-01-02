@@ -13,6 +13,7 @@ const defaults = JSON.parse(document.querySelector("#defaults").textContent);
 const requestedSlot = defaults.slot;
 let slot = Object.hasOwn(slots, requestedSlot) ? requestedSlot : "FLEX";
 const weekSelect = document.querySelector("#week");
+const scoringSelect = document.querySelector("#scoring");
 const status = document.querySelector("#load-status");
 const result = document.querySelector("#result");
 let players = [];
@@ -162,12 +163,12 @@ function renderResult() {
   } else {
     const margin = (rounded(best.points) - rounded(second.points)) / 100;
     recommendation = margin === 0 ? "No clear pick · projected tie"
-      : "Start " + best.name + " by " + margin.toFixed(2) + " PPR";
+      : "Start " + best.name + " by " + margin.toFixed(2) + " points";
   }
   result.append(element("h3", "", recommendation));
   const table = element("table");
   const heading = table.createTHead().insertRow();
-  for (const title of ["Player", "Opponent", "Projected PPR"]) {
+  for (const title of ["Player", "Opponent", "Projected points"]) {
     const cell = element("th", "", title);
     cell.scope = "col";
     heading.append(cell);
@@ -198,7 +199,7 @@ function renderSlot() {
 
 function loadWeek() {
   const data = weeks[weekSelect.value];
-  players = data?.players ?? [];
+  players = (data?.players ?? []).map(player => ({ ...player, points: player.scores[scoringSelect.value] ?? null }));
   status.textContent = players.length ? "" : "No projections for this week.";
   for (const picker of pickers) {
     const previous = picker.player;
@@ -216,6 +217,8 @@ for (let week = 1; week <= 18; week++) {
 }
 const initialWeek = defaults.week;
 weekSelect.value = Number.isInteger(initialWeek) && initialWeek >= 1 && initialWeek <= 18 ? String(initialWeek) : "17";
+scoringSelect.value = defaults.scoring;
+scoringSelect.addEventListener("change", loadWeek);
 weekSelect.addEventListener("change", loadWeek);
 for (const button of document.querySelectorAll("[data-slot]")) {
   button.addEventListener("click", () => {

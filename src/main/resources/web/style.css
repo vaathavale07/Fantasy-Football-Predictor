@@ -26,8 +26,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 h1 { font-size: clamp(53px, 8.7vw, 91px); letter-spacing: -.079em; line-height: .94; margin: 42px 0 19px; font-weight: 800; }
 .hero p { color: #d8e3d8; font-size: 16px; margin: 0; }
 .lineup { position: relative; margin-top: -52px; background: #fff; border: 1px solid var(--edge); border-radius: 21px; padding: 27px 30px 30px; box-shadow: 0 14px 40px #15322716; }
-.lineup-header { display: flex; gap: 16px; align-items: center; justify-content: space-between; }
+.lineup-header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
 h2 { font-size: 32px; letter-spacing: -.05em; margin: 0; }
+.lineup-controls { display: flex; flex-wrap: wrap; gap: 12px; }
 .week-control { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
 select, input { color: var(--ink); background: white; border: 1px solid #aebfb4; border-radius: 8px; padding: 8px 12px; }
 select { min-width: 70px; }

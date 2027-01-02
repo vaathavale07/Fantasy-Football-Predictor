@@ -58,7 +58,7 @@ def verify_parity(predictions, reference):
         raise ValueError(f"Prediction coverage differs from Java for {reference.name}")
     difference = (predictions[usable] - reference[usable]).abs().max()
     if difference > 1e-8:
-        raise ValueError(f"{reference.name} differs from Java by up to {difference:.9g} PPR")
+        raise ValueError(f"{reference.name} differs from Java by up to {difference:.9g} points")
     return difference
 
 
@@ -71,7 +71,12 @@ def train_and_compare(frame):
     result = holdout[[*IDENTITY, "actual_ppr"]].copy()
     fallback = holdout["combined_ppr"]
     position, standard, snaps = feature_sets(frame)
-    coefficients = ["schema=1", f"position={position}"]
+    formats = frame["scoring"].unique().tolist() if "scoring" in frame else ["ppr"]
+    if len(formats) != 1 or formats[0] not in ("standard", "half-ppr", "ppr"):
+        raise ValueError("Expected exactly one supported scoring format.")
+    scoring = formats[0]
+    result["scoring"] = scoring
+    coefficients = ["schema=1", f"position={position}", f"scoring={scoring}"]
     variants = [("standard", standard)]
     if holdout["java_snaps_ppr"].notna().any():
         variants.append(("snaps", snaps))
@@ -91,7 +96,7 @@ def train_and_compare(frame):
         errors = predictions[valid] - holdout.loc[valid, "actual_ppr"]
         print(f"{name}: {train_count:,} training rows, {len(errors):,} holdout games, "
               f"MAE {errors.abs().mean():.3f}, RMSE {np.sqrt(errors.pow(2).mean()):.3f}, "
-              f"max Java difference {max_difference:.2e} PPR")
+              f"max Java difference {max_difference:.2e} points")
         fallback = predictions
     return result, "\n".join(coefficients) + "\n"
 

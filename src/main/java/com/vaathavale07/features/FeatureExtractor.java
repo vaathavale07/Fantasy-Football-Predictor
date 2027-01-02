@@ -88,9 +88,9 @@ public class FeatureExtractor {
                 average(previousGames, 5, PlayerGameStats::getRushingYards),
 
                 // Recent fantasy production
-                average(previousGames, 3, PlayerGameStats::getFantasyPointsPPR),
-                average(previousGames, 5, PlayerGameStats::getFantasyPointsPPR),
-                average(previousGames, 10, PlayerGameStats::getFantasyPointsPPR),
+                average(previousGames, 3, PlayerGameStats::getFantasyPoints),
+                average(previousGames, 5, PlayerGameStats::getFantasyPoints),
+                average(previousGames, 10, PlayerGameStats::getFantasyPoints),
                 snapHistory.averageLastFive(playerId, season, week),
 
                 // Recent receiving statistics
@@ -107,7 +107,7 @@ public class FeatureExtractor {
                 // Current season statistics
                 currentSeasonGames.size(),
                 average(currentSeasonGames, currentSeasonGames.size(),
-                        PlayerGameStats::getFantasyPointsPPR),
+                        PlayerGameStats::getFantasyPoints),
                 average(currentSeasonGames, currentSeasonGames.size(),
                         PlayerGameStats::getTargets),
                 average(currentSeasonGames, currentSeasonGames.size(),
@@ -122,11 +122,11 @@ public class FeatureExtractor {
                 // Previous season statistics
                 previousSeasonGames.size(),
                 average(previousSeasonGames, previousSeasonGames.size(),
-                        PlayerGameStats::getFantasyPointsPPR),
+                        PlayerGameStats::getFantasyPoints),
 
                 // Defensive matchup statistics
                 defenseAverage(opponent, season, week, 5,
-                        PlayerGameStats::getFantasyPointsPPR),
+                        PlayerGameStats::getFantasyPoints),
                 defenseAverage(opponent, season, week, 5,
                         PlayerGameStats::getReceivingYards),
                 defenseAverage(opponent, season, week, 5,

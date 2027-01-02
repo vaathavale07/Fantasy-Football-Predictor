@@ -58,11 +58,11 @@ def summarize(predictions):
     return overall[["games", "skipped", "mae", "rmse", "mean_error"]], by_tier
 
 
-def plot_metrics(overall, by_tier, season, destination, position):
+def plot_metrics(overall, by_tier, season, destination, position, scoring):
     figure, (summary_ax, tier_ax) = plt.subplots(
         1, 2, figsize=(12, 4.6), layout="constrained", width_ratios=(1, 1.5)
     )
-    figure.suptitle(f"{season} {position} fantasy football backtest", fontsize=16, fontweight="bold")
+    figure.suptitle(f"{season} {position} fantasy football backtest · {scoring}", fontsize=16, fontweight="bold")
     labels = overall.index.tolist()
     y = np.arange(len(labels))
 
@@ -75,7 +75,7 @@ def plot_metrics(overall, by_tier, season, destination, position):
     summary_ax.set_yticks(y, labels)
     summary_ax.invert_yaxis()
     summary_ax.set_xlim(0, max(1, overall["mae"].max() * 1.22))
-    summary_ax.set_xlabel("Absolute error (PPR points)")
+    summary_ax.set_xlabel("Absolute error (fantasy points)")
     summary_ax.grid(axis="x", alpha=0.2)
     summary_ax.set_axisbelow(True)
     summary_ax.spines[["top", "right", "left"]].set_visible(False)
@@ -87,13 +87,13 @@ def plot_metrics(overall, by_tier, season, destination, position):
     tier_ax.set_title("MAE by projected scoring tier", loc="left")
     tier_ax.set_xticks(range(len(TIERS)), TIERS)
     tier_ax.set_yticks(y, labels)
-    tier_ax.set_xlabel("Combined-average projection (PPR points)")
+    tier_ax.set_xlabel("Combined-average projection (fantasy points)")
     for row, column in np.ndindex(matrix.shape):
         value = matrix[row, column]
         label = f"{value:.2f}" if np.isfinite(value) else "—"
         tier_ax.text(column, row, label, ha="center", va="center",
                      color="white" if value > 0.63 * max_mae else "#172e42")
-    figure.colorbar(heatmap, ax=tier_ax, label="MAE (PPR points)", shrink=0.85)
+    figure.colorbar(heatmap, ax=tier_ax, label="MAE (fantasy points)", shrink=0.85)
     figure.savefig(destination, dpi=170, facecolor="white")
     plt.close(figure)
 
@@ -108,11 +108,15 @@ def main():
         predictions = pd.read_csv(args.predictions)
         overall, by_tier = summarize(predictions)
         season = predictions["season"].iat[0]
+        position = predictions["position"].iat[0] if "position" in predictions else "WR"
+        formats = predictions["scoring"].unique().tolist() if "scoring" in predictions else ["ppr"]
+        labels = {"standard": "Non-PPR", "half-ppr": "Half PPR", "ppr": "Full PPR"}
+        if len(formats) != 1 or formats[0] not in labels:
+            raise ValueError("Expected exactly one supported scoring format.")
         args.output_dir.mkdir(parents=True, exist_ok=True)
         overall.to_csv(args.output_dir / "metrics.csv")
         by_tier.to_csv(args.output_dir / "metrics-by-tier.csv")
-        position = predictions["position"].iat[0] if "position" in predictions else "WR"
-        plot_metrics(overall, by_tier, season, args.output_dir / "backtest-mae.png", position)
+        plot_metrics(overall, by_tier, season, args.output_dir / "backtest-mae.png", position, labels[formats[0]])
     except (OSError, ValueError) as error:
         parser.exit(1, f"Analysis failed: {error}\n")
 

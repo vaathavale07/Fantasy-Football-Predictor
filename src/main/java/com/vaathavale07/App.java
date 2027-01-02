@@ -4,6 +4,7 @@ import com.vaathavale07.data.DataLoader;
 import com.vaathavale07.data.OffensiveSnapHistory;
 import com.vaathavale07.data.PlayerGameStats;
 import com.vaathavale07.data.ScheduleLoader;
+import com.vaathavale07.data.ScoringFormat;
 import com.vaathavale07.evaluation.EvaluationResult;
 import com.vaathavale07.evaluation.ModelEvaluator;
 import com.vaathavale07.evaluation.WeightOptimizer;
@@ -23,6 +24,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Properties;
 
@@ -66,6 +69,7 @@ public class App {
         if (!POSITIONS.contains(position) && !(mode.equals("ui") && List.of("FLEX", "SUPERFLEX").contains(position))) {
             throw new IllegalArgumentException("Choose WR, RB, TE, or QB with -Dfantasy.position.");
         }
+        ScoringFormat scoring = ScoringFormat.parse(System.getProperty("fantasy.scoring", "ppr"));
         Path dataDirectory = Path.of("data", "raw");
         ScheduleLoader scheduleLoader = new ScheduleLoader(dataDirectory.resolve("schedules.csv"));
         boolean useSnapShare = Files.exists(dataDirectory.resolve("players.csv"));
@@ -75,19 +79,25 @@ public class App {
         Properties coefficients = exportFeatures ? null : loadCoefficients();
 
         if (mode.equals("ui")) {
-            var comparisons = new LinkedHashMap<String, StartSit>();
-            for (String slot : POSITIONS) {
-                // A coefficient file is position-specific. Fit the other positions locally.
-                Properties fit = coefficients != null && slot.equals(coefficients.getProperty("position", "WR"))
-                        ? coefficients : null;
-                PositionModels models = fitPosition(slot, snapHistory, useSnapShare, fit, false);
-                comparisons.put(slot, models.comparison(scheduleLoader, slot));
+            var comparisons = new EnumMap<ScoringFormat, Map<String, StartSit>>(ScoringFormat.class);
+            for (ScoringFormat format : ScoringFormat.values()) {
+                var byPosition = new LinkedHashMap<String, StartSit>();
+                System.out.println("Preparing " + format.label() + " projections");
+                for (String slot : POSITIONS) {
+                    Properties fit = coefficients != null
+                            && slot.equals(coefficients.getProperty("position", "WR"))
+                            && format.id().equals(coefficients.getProperty("scoring", "ppr"))
+                            ? coefficients : null;
+                    PositionModels models = fitPosition(slot, snapHistory, useSnapShare, fit, false, format);
+                    byPosition.put(slot, models.comparison(scheduleLoader, slot, format));
+                }
+                comparisons.put(format, byPosition);
             }
-            FantasyWebApp.open(comparisons, dataDirectory.resolve("players.csv"), SEASON, week, position);
+            FantasyWebApp.open(comparisons, dataDirectory.resolve("players.csv"), SEASON, week, position, scoring);
             return;
         }
 
-        PositionModels models = fitPosition(position, snapHistory, useSnapShare, coefficients, isBacktest);
+        PositionModels models = fitPosition(position, snapHistory, useSnapShare, coefficients, isBacktest, scoring);
         var games = models.games();
         var extractor = models.extractor();
         var combinedModel = models.combined();
@@ -97,14 +107,14 @@ public class App {
             Path output = Path.of(args[1]);
             Files.createDirectories(output.toAbsolutePath().getParent());
             RegressionFeatureExport.write(output, games, extractor, TRAINING_START, TRAINING_END,
-                    SEASON, combinedModel, regressionModel, snapShareModel);
+                    SEASON, combinedModel, regressionModel, snapShareModel, scoring);
             System.out.println("Wrote regression features to " + output);
             return;
         }
         if (isBacktest) {
             Path output = args.length == 2 ? Path.of(args[1]) : null;
             try (CSVPrinter csv = output == null ? null : openBacktestCsv(output)) {
-                evaluateModels(new ModelEvaluator(extractor), games, combinedModel, regressionModel, snapShareModel, SEASON, position, csv);
+                evaluateModels(new ModelEvaluator(extractor), games, combinedModel, regressionModel, snapShareModel, SEASON, position, scoring, csv);
             }
             if (output != null) {
                 System.out.println("Wrote backtest predictions to " + output);
@@ -112,7 +122,7 @@ public class App {
             return;
         }
 
-        StartSit comparison = models.comparison(scheduleLoader, position);
+        StartSit comparison = models.comparison(scheduleLoader, position, scoring);
         var available = comparison.playersBefore(week);
         List<StartSit.Player> selected = new ArrayList<>();
         for (int i = 2; i < args.length; i++) {
@@ -134,9 +144,12 @@ public class App {
     }
 
     private static PositionModels fitPosition(String position, OffensiveSnapHistory snapHistory,
-                                              boolean useSnapShare, Properties coefficients, boolean verbose)
+                                              boolean useSnapShare, Properties coefficients, boolean verbose, ScoringFormat scoring)
             throws IOException {
-        var games = DataLoader.loadSeasons(FIRST_SEASON, SEASON, position);
+        if (coefficients != null && !scoring.id().equals(coefficients.getProperty("scoring", "ppr"))) {
+            throw new IllegalArgumentException("Regression coefficients do not match scoring format " + scoring.id());
+        }
+        var games = DataLoader.loadSeasons(FIRST_SEASON, SEASON, position, scoring);
         var extractor = new FeatureExtractor(games, snapHistory);
         var optimizer = new WeightOptimizer(new ModelEvaluator(extractor));
         double weight = optimizer.optimize(games, TRAINING_START, TRAINING_END, verbose);
@@ -157,8 +170,8 @@ public class App {
 
     private record PositionModels(ArrayList<PlayerGameStats> games, FeatureExtractor extractor,
                                   PredictionModel combined, PredictionModel regression, PredictionModel snaps) {
-        StartSit comparison(ScheduleLoader schedule, String position) {
-            return new StartSit(games, schedule, extractor, snaps == null ? regression : snaps, SEASON, position);
+        StartSit comparison(ScheduleLoader schedule, String position, ScoringFormat scoring) {
+            return new StartSit(games, schedule, extractor, snaps == null ? regression : snaps, SEASON, position, scoring);
         }
     }
 
@@ -170,7 +183,7 @@ public class App {
             PredictionModel snapShareModel,
             int testSeason,
             String position,
-            CSVPrinter csv) throws IOException {
+            ScoringFormat scoring, CSVPrinter csv) throws IOException {
 
         List<String> names = new ArrayList<>(List.of(
                 "Moving Average", "Season Average", "Combined Average", "Linear Regression"
@@ -184,7 +197,7 @@ public class App {
         }
         EvaluationResult[] results = new EvaluationResult[models.size()];
 
-        System.out.printf("%n--- Held-out %s Model Evaluation (%d) ---%n", position, testSeason);
+        System.out.printf("%n--- Held-out %s Model Evaluation (%d, %s) ---%n", position, testSeason, scoring.label());
         System.out.printf("%-20s %8s %8s %8s %8s%n",
                 "Model", "MAE", "RMSE", "Games", "Skipped");
 
@@ -199,7 +212,7 @@ public class App {
                     PlayerGameStats game = prediction.game();
                     csv.printRecord(game.getSeason(), game.getWeek(), game.getPlayerId(), game.getPlayerName(),
                             game.getPosition(), game.getTeam(), game.getOpponent(), names.get(i),
-                            game.getFantasyPointsPPR(), prediction.predictedPpr(), prediction.tierReferencePpr());
+                            game.getFantasyPoints(), prediction.predictedPpr(), prediction.tierReferencePpr(), scoring.id());
                 }
             }
             results[i] = result;
@@ -209,7 +222,7 @@ public class App {
                     result.gamesEvaluated(), result.gamesSkipped());
         }
 
-        System.out.printf("%n--- MAE by Projected PPR Tier (Combined Average Reference) ---%n");
+        System.out.printf("%n--- MAE by Projected Points Tier (Combined Average Reference) ---%n");
         System.out.printf("%-20s %-14s %8s %8s%n",
                 "Model", "Projected PPR", "MAE", "Games");
 
@@ -229,7 +242,7 @@ public class App {
         Files.createDirectories(output.toAbsolutePath().getParent());
         CSVFormat format = CSVFormat.DEFAULT.builder().setHeader(
                 "season", "week", "player_id", "player", "position", "team", "opponent", "model",
-                "actual_ppr", "predicted_ppr", "tier_reference_ppr"
+                "actual_ppr", "predicted_ppr", "tier_reference_ppr", "scoring"
         ).get();
         return format.print(output, java.nio.charset.StandardCharsets.UTF_8);
     }

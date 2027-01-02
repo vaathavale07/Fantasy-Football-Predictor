@@ -1,12 +1,12 @@
 # Fantasy Football Predictor
 
-Compare NFL wide receivers, running backs, tight ends, or quarterbacks for a fantasy lineup spot using projected weekly PPR points. The app estimates each player's score from games played before the selected week, checks the schedule for the matchup, and recommends the player with the highest projection.
+Compare NFL wide receivers, running backs, tight ends, or quarterbacks for a fantasy lineup spot using projected weekly fantasy points. The app estimates each player's score from games played before the selected week, checks the schedule for the matchup, and recommends the player with the highest projection.
 
 ## Start/Sit Demo
 
 For Week 17 of the 2026 season, the model projected Ja'Marr Chase for **18.03 PPR** against Baltimore and Justin Jefferson for **16.43 PPR** against the Jets. It recommended Chase by **1.60 points**. These are model projections from the checked data snapshot.
 
-Open the browser-based player picker. The picker offers **WR, RB, TE, QB, FLEX, and SUPERFLEX**, in that order. It opens on FLEX to compare WRs, RBs, and TEs. Choose SUPERFLEX to include QBs. The command generates a standalone page at `target/fantasy-web/index.html`. If it does not open automatically, open that file in your browser. Player headshots load from NFL.com when available. To reopen the generated page without retraining, run `open target/fantasy-web/index.html` on macOS.
+Open the browser-based player picker. The picker offers **WR, RB, TE, QB, FLEX, and SUPERFLEX**, in that order. Choose **Non-PPR**, **Half PPR**, or **Full PPR** in the scoring menu. It opens on FLEX to compare WRs, RBs, and TEs. Choose SUPERFLEX to include QBs. The command generates a standalone page at `target/fantasy-web/index.html`. If it does not open automatically, open that file in your browser. Player headshots load from NFL.com when available. To reopen the generated page without retraining, run `open target/fantasy-web/index.html` on macOS.
 
 ```bash
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App -Dexec.args=ui
@@ -50,6 +50,20 @@ for year in {2020..2026}; do
     -o "data/raw/snap_counts_${year}.csv" || break
 done
 ```
+
+## Scoring formats
+
+Non-PPR awards zero points per reception, Half PPR awards 0.5, and Full PPR awards one. Other scoring follows the data source. Each format uses separately fitted models and matchup histories. Full PPR is the default.
+
+For terminal comparisons, backtests, or Python feature export, pass `-Dfantasy.scoring=standard`, `-Dfantasy.scoring=half-ppr`, or `-Dfantasy.scoring=ppr`. For example, export a Half PPR RB backtest with:
+
+```bash
+mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
+  -Dfantasy.position=RB -Dfantasy.scoring=half-ppr \
+  -Dexec.args="backtest target/backtest/rb-half-ppr.csv"
+```
+
+Exports include a `scoring` column. Existing CSV field names ending in `_ppr` are retained for compatibility and contain points in the recorded format. Python coefficient files also record the format. Use matching position and scoring flags when loading them in Java.
 
 ## Model Evaluation
 
@@ -95,7 +109,7 @@ mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
 
 ### Running backs
 
-Use `-Dfantasy.position=RB` with the comparison, browser picker, backtest, or feature export. Terminal comparisons use one position at a time. The browser picker supports FLEX comparisons across positions. RB projections use full PPR scoring and add recent carries to the model inputs. Defensive matchup features measure opponent points allowed to RBs.
+Use `-Dfantasy.position=RB` with the comparison, browser picker, backtest, or feature export. Terminal comparisons use one position at a time. The browser picker supports FLEX comparisons across positions. RB projections add recent carries to the model inputs. Defensive matchup features measure opponent points allowed to RBs.
 
 ```bash
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
@@ -118,7 +132,7 @@ To use the Python fit in Java, pass `-Dfantasy.position=RB` and `-Dfantasy.coeff
 
 ### Tight ends
 
-Use `-Dfantasy.position=TE` with the comparison, browser picker, backtest, or feature export. The app trains a separate TE model using full PPR, recent targets, and opponent PPR allowed to TEs. The snap-share variant also uses recent offensive playing time.
+Use `-Dfantasy.position=TE` with the comparison, browser picker, backtest, or feature export. The app trains a separate TE model using recent targets, and opponent PPR allowed to TEs. The snap-share variant also uses recent offensive playing time.
 
 ```bash
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
@@ -131,7 +145,7 @@ To train in Python, export TE features with `-Dfantasy.position=TE -Dexec.args="
 
 ### Quarterbacks
 
-Use `-Dfantasy.position=QB` for QB-only runs. The quarterback model keeps the dataset’s existing fantasy scoring. It uses recent passing attempts, passing yards, and rushing yards along with fantasy production and opponent points allowed to QBs. The snap-share variant adds recent offensive snap share.
+Use `-Dfantasy.position=QB` for QB-only runs. The quarterback model uses the selected scoring format. It uses recent passing attempts, passing yards, and rushing yards along with fantasy production and opponent points allowed to QBs. The snap-share variant adds recent offensive snap share.
 
 ```bash
 mvn compile exec:java -Dexec.mainClass=com.vaathavale07.App \
@@ -158,7 +172,8 @@ This research reinforced my interest in fantasy football and its social signific
 - [x] Add tight end projections and start/sit comparisons.
 - [x] Add quarterback projections and start/sit comparisons.
 - [x] Add QB eligibility in SUPERFLEX comparisons.
-- [ ] Add standard (non-PPR), half-PPR, and full PPR scoring options.
+- [x] Add standard (non-PPR), half-PPR, and full PPR scoring options.
+- [ ] Add kicker (K) and team defense/special teams (D/ST) projections and comparisons.
 - [x] Compare WRs, RBs, and TEs for a FLEX spot in the browser.
 - [x] Add Python backtest reports and scikit-learn regression training, with verified Java parity.
 - [x] Move player search and start/sit comparisons to a JavaScript browser interface.

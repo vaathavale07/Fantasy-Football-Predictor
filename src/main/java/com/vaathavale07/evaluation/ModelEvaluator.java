@@ -7,6 +7,8 @@ import com.vaathavale07.models.PredictionModel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 public class ModelEvaluator {
@@ -19,6 +21,7 @@ public class ModelEvaluator {
     );
 
     private final FeatureExtractor extractor;
+    private final Map<PlayerGameStats, PlayerFeatures> featureCache = new HashMap<>();
 
     public ModelEvaluator(FeatureExtractor extractor) {
         this.extractor = extractor;
@@ -62,15 +65,12 @@ public class ModelEvaluator {
                 continue;
             }
 
-            PlayerFeatures features = extractor.extractFeatures(
-                    game.getPlayerId(),
-                    game.getSeason(),
-                    game.getWeek(),
-                    game.getOpponent()
-            );
+            PlayerFeatures features = featureCache.computeIfAbsent(game, row -> extractor.extractFeatures(
+                    row.getPlayerId(), row.getSeason(), row.getWeek(), row.getOpponent()
+            ));
 
             double prediction = model.predict(features);
-            double actual = game.getFantasyPointsPPR();
+            double actual = game.getFantasyPoints();
 
             boolean evaluated = Double.isFinite(prediction) && Double.isFinite(actual);
             double tierProjection = Double.NaN;
